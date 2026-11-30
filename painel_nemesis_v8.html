@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DATANEMESIS — Painel de Evolução e Matriz HT → FT</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .card {
+      background-color: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 1px solid #1f2937;
+      padding-bottom: 20px;
+    }
+    .header h1 { font-size: 24px; font-weight: 700; color: #fff; }
+    .header h1 span { color: #10b981; }
+    .header p { font-size: 13px; color: #9ca3af; margin-top: 4px; }
+    .upload-box {
+      background: #111827;
+      border: 1px solid #10b98166;
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .upload-box label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #10b981;
+      text-transform: uppercase;
+    }
+    .upload-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input[type="file"] { color: #d1d5db; font-size: 13px; cursor: pointer; }
+    input[type="file"]::file-selector-button {
+      background: #10b981;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-right: 10px;
+    }
+    input[type="file"]::file-selector-button:hover { background: #059669; }
+    .btn-reload {
+      background: #1f2937;
+      color: #e2e8f0;
+      border: 1px solid #374151;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-reload:hover { background: #374151; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 16px;
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #9ca3af;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .field input, .field select {
+      width: 100%;
+      background: #0b0f19;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: #10b981; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 15px;
+    }
+    .kpi-card span { font-size: 11px; color: #9ca3af; text-transform: uppercase; font-weight: 600; display: block; }
+    .kpi-card p { font-size: 20px; font-weight: 700; margin-top: 6px; color: #fff; }
+    .kpi-card small { font-size: 11px; color: #6b7280; display: block; margin-top: 2px; }
+    .text-green { color: #10b981 !important; }
+    .text-red { color: #f43f5e !important; }
+    .text-blue { color: #38bdf8 !important; }
+    .text-amber { color: #fbbf24 !important; }
+    .text-purple { color: #c084fc !important; }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+    }
+    .alert-ok { display: block; background: #064e3b; border: 1px solid #059669; color: #a7f3d0; }
+    .alert-err { display: block; background: #4c0519; border: 1px solid #e11d48; color: #fecdd3; }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .chart-header h2 { font-size: 17px; font-weight: 600; color: #fff; }
+    .chart-header span { font-size: 12px; color: #9ca3af; }
+    .chart-box {
+      width: 100%;
+      height: 300px;
+      background: #0b0f19;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      position: relative;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+
+    .quick-lookup-card {
+      background: linear-gradient(180deg, #131c31 0%, #111827 100%);
+      border: 1px solid #10b98166;
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .quick-lookup-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      align-items: end;
+      margin-top: 12px;
+    }
+    .quick-input {
+      width: 100%;
+      background: #0b0f19;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .quick-input:focus {
+      outline: none;
+      border-color: #10b981;
+      box-shadow: 0 0 0 2px #10b98133;
+    }
+    .btn-clear-quick {
+      background: #1f2937;
+      color: #e2e8f0;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn-clear-quick:hover { background: #374151; }
+    .quick-results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .q-stat {
+      background: #0b0f19;
+      border: 1px solid #1f2937;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .q-stat span {
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #9ca3af;
+      display: block;
+    }
+    .q-stat strong {
+      font-size: 20px;
+      font-weight: 800;
+      display: block;
+      margin-top: 4px;
+      color: #fff;
+    }
+    .q-stat small {
+      font-size: 11px;
+      color: #6b7280;
+      display: block;
+      margin-top: 2px;
+    }
+
+    .matrix-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background: #0b0f19;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .matrix-toolbar .m-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 185px;
+    }
+    .matrix-toolbar label {
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #9ca3af;
+    }
+    .matrix-toolbar select {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .matrix-toolbar select:focus { outline: none; border-color: #38bdf8; }
+    .pill-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-high { background: #10b98126; color: #34d399; border: 1px solid #10b98155; }
+    .pill-mid { background: #38bdf822; color: #7dd3fc; border: 1px solid #38bdf855; }
+    .pill-low { background: #f43f5e22; color: #fda4af; border: 1px solid #f43f5e55; }
+
+    .score-detail-box {
+      margin-top: 14px;
+      background: #0b0f19;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .score-detail-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ft-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ft-chip {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ft-chip strong { color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .ft-chip span { color: #9ca3af; font-size: 11px; }
+
+    .daily-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+      background: #0b0f19;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+    .daily-stat span { font-size: 11px; color: #9ca3af; text-transform: uppercase; display: block; }
+    .daily-stat strong { font-size: 15px; color: #fff; font-weight: 700; }
+
+    .table-wrap { overflow-x: auto; max-height: 460px; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    thead { background: #0b0f19; color: #9ca3af; font-size: 11px; text-transform: uppercase; position: sticky; top: 0; z-index: 2; }
+    th, td { padding: 10px 13px; border-bottom: 1px solid #1f2937; }
+    tbody tr:hover { background: #1f293766; }
+    tr.row-clickable { cursor: pointer; }
+    tr.row-selected { background: #38bdf81a !important; }
+    .badge-green {
+      background: #10b98122; color: #34d399; border: 1px solid #10b98155;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge-red {
+      background: #f43f5e22; color: #fb7185; border: 1px solid #f43f5e55;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .rank-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      background: #1f2937; color: #9ca3af;
+    }
+    .rank-1 { background: #f59e0b33; color: #fbbf24; border: 1px solid #f59e0b66; }
+    .rank-2 { background: #94a3b833; color: #e2e8f0; border: 1px solid #94a3b866; }
+    .rank-3 { background: #b4530933; color: #fdba74; border: 1px solid #b4530966; }
+    .bar-bg {
+      width: 64px; height: 6px; background: #1f2937; border-radius: 999px;
+      display: inline-block; vertical-align: middle; margin-right: 6px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; background: #10b981; border-radius: 999px; }
+    .league-link { cursor: pointer; color: #fff; font-weight: 600; text-decoration: none; }
+    .league-link:hover { color: #10b981; text-decoration: underline; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .right { text-align: right; }
+    .center { text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="alertBox" class="alert alert-ok">Base completa carregada (355 partidas totais | 104 entradas O=RED → P=GREEN/RED). Selecione sua planilha <strong>.xlsx / .xls</strong> ao lado para atualizar.</div>
+
+    <!-- Cabeçalho -->
+    <div class="header">
+      <div>
+        <h1>DATANEMESIS <span>2º Tempo &amp; Matriz HT → FT</span></h1>
+        <p>Evolução do método (O=RED → P=GREEN) + Simulador interativo de gols no 2º tempo por placar específico no intervalo e faixa de odd que inicia o 2ºT.</p>
+      </div>
+      <div class="upload-box">
+        <label for="fileInput">Carregar / Atualizar Planilha (.xlsx / .xls)</label>
+        <div class="upload-row">
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+          <button type="button" id="btnForceRead" class="btn-reload">Carregar Agora</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles Gerais do Painel -->
+    <div class="card controls">
+      <div class="field">
+        <label for="bancaInicialInput">Banca Inicial (R$)</label>
+        <input type="number" id="bancaInicialInput" value="1000" step="10" min="0" />
+      </div>
+      <div class="field">
+        <label for="stakeInput">Valor da Stake (R$)</label>
+        <input type="number" id="stakeInput" value="20" step="1" min="0.1" />
+      </div>
+      <div class="field">
+        <label for="windowSizeInput">Janela Móvel (Entradas)</label>
+        <input type="number" id="windowSizeInput" value="20" step="5" min="5" max="200" />
+      </div>
+      <div class="field">
+        <label for="ligaFilter">Filtrar Liga (Geral)</label>
+        <select id="ligaFilter">
+          <option value="TODAS">Todas as Ligas</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="statusFilter">Filtrar Resultado (Método)</label>
+        <select id="statusFilter">
+          <option value="TODOS">Todos (Greens + Reds)</option>
+          <option value="GREEN">Apenas GREEN (O=RED e P=GREEN)</option>
+          <option value="RED">Apenas RED (O=RED e P=RED)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- BUSCA RÁPIDA AO VIVO: DIGITE PLACAR HT + ODD -->
+    <div class="quick-lookup-card">
+      <div class="chart-header" style="margin-bottom: 4px;">
+        <h2>Consulta Rápida Ao Vivo (Digite o Placar HT + Odd do 2º Tempo)</h2>
+        <span id="quickLookupBadge" style="color:#10b981; font-weight:600;">Base: 355 jogos</span>
+      </div>
+      <p style="font-size:12px; color:#9ca3af;">Digite o placar do intervalo (ex.: <strong style="color:#fff;">2 x 0</strong>, <strong style="color:#fff;">0x0</strong>, <strong style="color:#fff;">1-0</strong>) e a odd atual para ver na hora as probabilidades, Odd Justa, EV e placares finais mais comuns.</p>
+
+      <div class="quick-lookup-grid">
+        <div class="field">
+          <label for="quickScoreInput">Placar no HT (Ex: 2 x 0)</label>
+          <input type="text" id="quickScoreInput" class="quick-input" placeholder="Ex: 2 x 0 ou 0x0" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="quickOddInput">Odd 2ºT (Ex: 1.24)</label>
+          <input type="text" id="quickOddInput" class="quick-input" placeholder="Ex: 1.24" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="quickOddTolSelect">Tolerância da Odd</label>
+          <select id="quickOddTolSelect" class="quick-input" style="font-size:13px;">
+            <option value="0.00">Odd Exata (±0.00)</option>
+            <option value="0.03" selected>Próxima (±0.03)</option>
+            <option value="0.05">Faixa (±0.05)</option>
+            <option value="FAIXA">Mesma Faixa da Tabela</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="quickLigaSelect">Liga (Opcional)</label>
+          <select id="quickLigaSelect" class="quick-input" style="font-size:13px;">
+            <option value="TODAS">Todas as Ligas</option>
+          </select>
+        </div>
+        <div>
+          <button type="button" id="btnClearQuick" class="btn-clear-quick">Limpar Busca</button>
+        </div>
+      </div>
+
+      <div class="quick-results-grid">
+        <div class="q-stat">
+          <span>Amostra Encontrada</span>
+          <strong id="qResSample" class="text-blue">355 jogos</strong>
+          <small id="qResFilterDesc">Todos os jogos da base</small>
+        </div>
+        <div class="q-stat">
+          <span>Prob. +1 Gol no 2ºT</span>
+          <strong id="qResP1" class="text-green">0.0%</strong>
+          <small id="qResP1Count">0 de 0 jogos</small>
+        </div>
+        <div class="q-stat">
+          <span>Prob. +2 Gols / +3 Gols</span>
+          <strong id="qResP2P3">0.0% / 0.0%</strong>
+          <small id="qResAvg2T">Média gols 2ºT: 0.00</small>
+        </div>
+        <div class="q-stat">
+          <span>Termina Sem Gol (0 no 2ºT)</span>
+          <strong id="qResP0" class="text-red">0.0%</strong>
+          <small id="qResP0Count">0 jogos sem gol no 2ºT</small>
+        </div>
+        <div class="q-stat">
+          <span>Odd Justa (+1 Gol 2ºT)</span>
+          <strong id="qResFairOdd" class="text-amber">@0.00</strong>
+          <small id="qResEvStatus">Digite uma odd para medir +EV</small>
+        </div>
+        <div class="q-stat">
+          <span>Top Placares Finais (FT)</span>
+          <strong id="qResTopFT" style="font-size:15px; line-height:1.35;">-</strong>
+          <small id="qResTopFTSub">Mais frequentes neste cenário</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOVA SEÇÃO INTERATIVA: PROBABILIDADE DE GOLS NO 2ºT POR PLACAR ESPECÍFICO E FAIXA DE ODD -->
+    <div class="card" style="border-color: #38bdf855;">
+      <div class="chart-header">
+        <h2>Tabela Interativa: Probabilidade de Gols no 2º Tempo (Placar Específico HT &amp; Faixa de Odd)</h2>
+        <span>Base total da planilha (<strong id="matrixSampleTotal" style="color:#fff;">355</strong> partidas) — clique em qualquer placar para ver os placares finais (FT)</span>
+      </div>
+
+      <div class="matrix-toolbar">
+        <div class="m-field">
+          <label for="matrixPlacarSelect">Placar Específico no HT</label>
+          <select id="matrixPlacarSelect">
+            <option value="TODOS">Todos os Placares no HT</option>
+          </select>
+        </div>
+        <div class="m-field">
+          <label for="matrixOddRangeSelect">Faixa de Odd (Início 2ºT / Col. W)</label>
+          <select id="matrixOddRangeSelect">
+            <option value="TODAS">Todas as Odds</option>
+            <option value="1.01 - 1.15">1.01 – 1.15</option>
+            <option value="1.16 - 1.22">1.16 – 1.22</option>
+            <option value="1.23 - 1.29">1.23 – 1.29</option>
+            <option value="1.30 - 1.39">1.30 – 1.39</option>
+            <option value="1.40+">1.40+</option>
+            <option value="SEM_ODD">Sem Odd / Não Preenchida</option>
+          </select>
+        </div>
+        <div class="m-field">
+          <label for="matrixLigaSelect">Liga (Matriz HT → FT)</label>
+          <select id="matrixLigaSelect">
+            <option value="TODAS">Todas as Ligas</option>
+          </select>
+        </div>
+        <div class="m-field" style="min-width: 140px;">
+          <label for="matrixMinGamesInput">Mín. Jogos Exibidos</label>
+          <select id="matrixMinGamesInput">
+            <option value="1">1+ jogo</option>
+            <option value="3">3+ jogos</option>
+            <option value="5">5+ jogos</option>
+            <option value="10">10+ jogos</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Tabela 1: Por Placar Específico no HT -->
+        <div>
+          <div class="chart-header" style="margin-bottom: 6px;">
+            <h2 style="font-size: 15px; color: #38bdf8;">1. Por Placar Específico no Intervalo (HT)</h2>
+            <span>Clique na linha para detalhar placar final</span>
+          </div>
+          <div class="table-wrap" style="max-height: 360px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Placar HT</th>
+                  <th class="center">Jogos</th>
+                  <th class="center">+1 Gol 2ºT</th>
+                  <th class="center">+2 Gols 2ºT</th>
+                  <th class="center">+3 Gols 2ºT</th>
+                  <th class="center">Sem Gol (0)</th>
+                  <th class="right">Média Gols 2ºT</th>
+                </tr>
+              </thead>
+              <tbody id="matrixByScoreBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tabela 2: Por Faixa de Odd que Inicia o 2ºT -->
+        <div>
+          <div class="chart-header" style="margin-bottom: 6px;">
+            <h2 style="font-size: 15px; color: #fbbf24;">2. Por Faixa de Odd que Inicia o 2º Tempo (Col. W)</h2>
+            <span id="oddMatrixSubtitle">Filtrado pelo placar HT selecionado acima</span>
+          </div>
+          <div class="table-wrap" style="max-height: 360px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Faixa de Odd (2ºT)</th>
+                  <th class="center">Jogos</th>
+                  <th class="center">+1 Gol 2ºT</th>
+                  <th class="center">+2 Gols 2ºT</th>
+                  <th class="center">+3 Gols 2ºT</th>
+                  <th class="center">Sem Gol (0)</th>
+                  <th class="right">Odd Justa (+1 Gol)</th>
+                </tr>
+              </thead>
+              <tbody id="matrixByOddBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detalhamento dos Placares Finais (FT) do Placar HT Selecionado -->
+      <div class="score-detail-box">
+        <div class="score-detail-title">
+          <span id="scoreDetailHeader">Distribuição de Placares Finais (FT) — Todos os Jogos</span>
+          <span id="scoreDetailSummary" style="color: #9ca3af; font-weight: 500;">-</span>
+        </div>
+        <div id="ftChipsContainer" class="ft-chips"></div>
+      </div>
+    </div>
+
+    <!-- KPIs Principais + Evolução/Risco (Método O=RED -> P=GREEN) -->
+    <div class="kpis">
+      <div class="kpi-card">
+        <span>Entradas Método</span>
+        <p id="kpiTotal">0</p>
+        <small>O=RED → P=GREEN/RED</small>
+      </div>
+      <div class="kpi-card">
+        <span>Greens / Reds</span>
+        <p id="kpiGR" style="font-size:18px;"><span class="text-green">0</span> / <span class="text-red">0</span></p>
+        <small id="kpiStreaks">Seq. máx.: 0G / 0R</small>
+      </div>
+      <div class="kpi-card">
+        <span>Assertividade</span>
+        <p id="kpiWinRate" class="text-blue">0.0%</p>
+        <small id="kpiBreakeven">Odd equilíbrio: -</small>
+      </div>
+      <div class="kpi-card">
+        <span>Odd Média (Greens)</span>
+        <p id="kpiAvgOddGreen" class="text-amber">0.00</p>
+        <small id="kpiEvEntry">Lucro médio/entrada: R$ 0,00</small>
+      </div>
+      <div class="kpi-card">
+        <span>Janela Móvel Recente</span>
+        <p id="kpiRollWinRate" class="text-purple">0.0%</p>
+        <small id="kpiRollProfit">Últimas N entradas: R$ 0,00</small>
+      </div>
+      <div class="kpi-card">
+        <span>Max Drawdown</span>
+        <p id="kpiMaxDD" class="text-red">R$ 0,00</p>
+        <small id="kpiMaxDDPct">Queda máx. do pico: 0.0%</small>
+      </div>
+      <div class="kpi-card">
+        <span>Lucro / Prejuízo</span>
+        <p id="kpiProfit" class="text-green">R$ 0,00</p>
+        <small id="kpiRoi">ROI: 0.0%</small>
+      </div>
+      <div class="kpi-card">
+        <span>Banca Atual</span>
+        <p id="kpiBankroll">R$ 1.000,00</p>
+        <small id="kpiGrowth">Crescimento: 0.0%</small>
+      </div>
+    </div>
+
+    <!-- Gráficos de Evolução: Banca + Drawdown & Janela Móvel -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-header">
+          <h2>Evolução da Banca (vs. Topo Histórico)</h2>
+          <span id="fileStatus">Base inicial carregada</span>
+        </div>
+        <div id="chartBankroll" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-header">
+          <h2>Assertividade Móvel (%) &amp; Drawdown (R$)</h2>
+          <span id="rollingLegend">Linha roxa: WinRate móvel | Linha vermelha: Drawdown</span>
+        </div>
+        <div id="chartEvolution" class="chart-box"></div>
+      </div>
+    </div>
+
+    <!-- Relatório de Lucro por Dia -->
+    <div class="card">
+      <div class="chart-header">
+        <h2>Relatório Detalhado de Lucro por Dia (Método O=RED → P=GREEN)</h2>
+        <span>Fechamento diário automático conforme filtros e stake selecionados</span>
+      </div>
+      <div class="daily-summary-strip">
+        <div class="daily-stat">
+          <span>Dias Positivos / Negativos</span>
+          <strong id="dailyPosNeg">-</strong>
+        </div>
+        <div class="daily-stat">
+          <span>Média de Lucro / Dia</span>
+          <strong id="dailyAvgProfit">-</strong>
+        </div>
+        <div class="daily-stat">
+          <span>Melhor Dia</span>
+          <strong id="dailyBestDay" class="text-green">-</strong>
+        </div>
+        <div class="daily-stat">
+          <span>Pior Dia</span>
+          <strong id="dailyWorstDay" class="text-red">-</strong>
+        </div>
+      </div>
+      <div class="table-wrap" style="max-height: 340px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Dia da Semana</th>
+              <th class="center">Jogos</th>
+              <th class="center">Greens</th>
+              <th class="center">Reds</th>
+              <th class="center">Assertividade</th>
+              <th class="right">Odd Média (Greens)</th>
+              <th class="right">ROI Diário</th>
+              <th class="right">Lucro / Prejuízo</th>
+              <th class="right">Banca Fechamento</th>
+            </tr>
+          </thead>
+          <tbody id="dailyReportBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Faixas de Odd + Dias da Semana (Método) -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-header">
+          <h2>Desempenho Financeiro por Faixa de Odd (Método O=RED)</h2>
+          <span>ROI e lucro nas 104 entradas do método</span>
+        </div>
+        <div class="table-wrap" style="max-height: 320px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Faixa de Odd</th>
+                <th class="center">Jogos</th>
+                <th class="center">G / R</th>
+                <th class="center">Assertividade</th>
+                <th class="right">ROI</th>
+                <th class="right">Lucro Líquido</th>
+              </tr>
+            </thead>
+            <tbody id="oddBucketsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-header">
+          <h2>Desempenho por Dia da Semana (Método O=RED)</h2>
+          <span>Compara volume de jogos, assertividade e resultado por dia</span>
+        </div>
+        <div class="table-wrap" style="max-height: 320px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Dia da Semana</th>
+                <th class="center">Jogos</th>
+                <th class="center">G / R</th>
+                <th class="center">Assertividade</th>
+                <th class="right">ROI</th>
+                <th class="right">Lucro Líquido</th>
+              </tr>
+            </thead>
+            <tbody id="weekdayBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ranking das Melhores Ligas -->
+    <div class="card">
+      <div class="chart-header">
+        <h2>Ranking das Melhores Ligas (Método O=RED → P=GREEN)</h2>
+        <span>Ordenado por Lucro Líquido (clique no nome da liga para filtrar o painel)</span>
+      </div>
+      <div class="table-wrap" style="max-height: 380px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 56px;">Pos</th>
+              <th>Liga (Coluna B)</th>
+              <th class="center">Jogos</th>
+              <th class="center">Greens</th>
+              <th class="center">Reds</th>
+              <th class="center">Assertividade</th>
+              <th class="right">Odd Média (Greens)</th>
+              <th class="right">ROI</th>
+              <th class="right">Lucro Líquido</th>
+            </tr>
+          </thead>
+          <tbody id="leagueRankingBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tabela de Operações -->
+    <div class="card">
+      <div class="chart-header">
+        <h2>Histórico de Operações (Método O=RED → P=GREEN)</h2>
+        <span>GREEN: O=RED e P=GREEN [Stake × (Odd W - 1)] | RED: O=RED e P=RED [-Stake]</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Data (C)</th>
+              <th>Liga (B)</th>
+              <th>Confronto (E x F)</th>
+              <th class="center">HT (G-H)</th>
+              <th class="center">FT (I-J)</th>
+              <th class="center">Col O / P</th>
+              <th class="right">Odd (W)</th>
+              <th class="center">Status</th>
+              <th class="right">Resultado</th>
+              <th class="right">Banca</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function(event) {
+      const ab = document.getElementById('alertBox');
+      if (ab) {
+        ab.className = 'alert alert-err';
+        ab.innerHTML = 'Erro de script no navegador: ' + event.message + ' (Linha ' + event.lineno + ')';
+      }
+    });
+
+    let allMatches = [{"liga": "2ª Liga Austríaca", "data": "20/11/2026", "casa": "Rapid Wien II", "visitante": "Blau-Weiß Linz", "htCasa": 1, "htVis": 3, "ftCasa": 1, "ftVis": 6, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.23, "oddW": 1.14}, {"liga": "Major League Soccer", "data": "20/11/2026", "casa": "Seattle Sounders", "visitante": "Real Salt Lake", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.21}, {"liga": "J-League", "data": "20/11/2026", "casa": "Kashiwa Reysol", "visitante": "JEF United", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.36, "oddW": 1.24}, {"liga": "Stars League", "data": "20/11/2026", "casa": "Al Duhail", "visitante": "Qatar SC", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.24, "oddW": 1.12}, {"liga": "Chance Národní Liga", "data": "20/11/2026", "casa": "Táborsko", "visitante": "Slavia Praha B", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.18}, {"liga": "Chance Národní Liga", "data": "20/11/2026", "casa": "Karviná", "visitante": "Banik Ostrava B", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.17}, {"liga": "Liga Pro", "data": "20/11/2026", "casa": "Independiente del Valle", "visitante": "Macará", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 0.0}, {"liga": "Superliga", "data": "20/11/2026", "casa": "AGF", "visitante": "Lyngby Boldklub", "htCasa": 2, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.31, "oddW": 0.0}, {"liga": "Challenge League", "data": "20/11/2026", "casa": "Rapperswil-Jona", "visitante": "Aarau", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.3, "oddW": 1.18}, {"liga": "Ligue 2", "data": "20/11/2026", "casa": "Metz", "visitante": "Boulogne", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.44, "oddW": 1.25}, {"liga": "Primera División (URU)", "data": "20/11/2026", "casa": "Racing", "visitante": "Central Español", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.48, "oddW": 1.4}, {"liga": "Pro League", "data": "20/11/2026", "casa": "Cercle Brugge", "visitante": "Westerlo", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.31, "oddW": 1.23}, {"liga": "La Liga", "data": "20/11/2026", "casa": "Athletic Club", "visitante": "Espanyol", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.2}, {"liga": "División 1", "data": "20/11/2026", "casa": "Sportivo Ameliano", "visitante": "Sportivo Luqueño", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.43, "oddW": 1.28}, {"liga": "Liga BetPlay", "data": "20/11/2026", "casa": "Independiente Medellín", "visitante": "Santa Fe", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.35}, {"liga": "División 1", "data": "20/11/2026", "casa": "Deportivo Recoleta", "visitante": "Guaraní", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.23}, {"liga": "Primera División (CHI)", "data": "20/11/2026", "casa": "Palestino", "visitante": "Unión La Calera", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.29}, {"liga": "Liga MX", "data": "21/11/2026", "casa": "Juárez", "visitante": "Atlas", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.32, "oddW": 1.24}, {"liga": "K League 2", "data": "21/11/2026", "casa": "Busan I'Park", "visitante": "Cheongju", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.41, "oddW": 1.33}, {"liga": "J-League", "data": "21/11/2026", "casa": "Sanfrecce Hiroshima", "visitante": "Yokohama F. Marinos", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.15}, {"liga": "J-League", "data": "21/11/2026", "casa": "Kyoto Sanga", "visitante": "Urawa Reds", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.39, "oddW": 1.23}, {"liga": "J-League", "data": "21/11/2026", "casa": "Machida Zelvia", "visitante": "V-Varen Nagasaki", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.39, "oddW": 1.31}, {"liga": "J2-League", "data": "21/11/2026", "casa": "Yokohama", "visitante": "Consadole Sapporo", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.43, "oddW": 1.3}, {"liga": "K League 2", "data": "21/11/2026", "casa": "Seongnam", "visitante": "Yongin City", "htCasa": 1, "htVis": 0, "ftCasa": 5, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.41, "oddW": 1.24}, {"liga": "K League 2", "data": "21/11/2026", "casa": "Gimpo", "visitante": "Suwon", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 0.0}, {"liga": "1ª Lig", "data": "21/11/2026", "casa": "İstanbulspor", "visitante": "Keçiörengücü", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.27, "oddW": 0.0}, {"liga": "Championship", "data": "21/11/2026", "casa": "Southampton", "visitante": "Derby County", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.15}, {"liga": "First Division", "data": "21/11/2026", "casa": "Vejle Boldklub", "visitante": "HB Køge", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.28, "oddW": 0.0}, {"liga": "La Liga", "data": "21/11/2026", "casa": "Deportivo Alavés", "visitante": "Deportivo A Coruña", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 0.0}, {"liga": "First Division", "data": "21/11/2026", "casa": "Vendsyssel", "visitante": "Hvidovre", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.39, "oddW": 1.24}, {"liga": "Stars League", "data": "21/11/2026", "casa": "Al Wakrah", "visitante": "Al Sailiya", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 3, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.25, "oddW": 1.16}, {"liga": "Série C: Grupo C", "data": "21/11/2026", "casa": "Audace Cerignola", "visitante": "Barletta", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 0.0}, {"liga": "Série C: Grupo A", "data": "21/11/2026", "casa": "Treviso", "visitante": "Pergolettese", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.55, "oddW": 1.39}, {"liga": "1ª SNL", "data": "21/11/2026", "casa": "Olimpija", "visitante": "Radomlje", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 0.0}, {"liga": "Chance Liga", "data": "21/11/2026", "casa": "Mladá Boleslav", "visitante": "Zlín", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.21}, {"liga": "Série B", "data": "21/11/2026", "casa": "Südtirol", "visitante": "Cremonese", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.24, "oddW": 1.13}, {"liga": "Série B", "data": "21/11/2026", "casa": "Ascoli", "visitante": "Vicenza", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.18}, {"liga": "Taça de Portugal", "data": "21/11/2026", "casa": "Mafra", "visitante": "Arouca", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.3, "oddW": 1.19}, {"liga": "Niké Liga", "data": "21/11/2026", "casa": "Trenčín", "visitante": "Podbrezová", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.39, "oddW": 1.18}, {"liga": "Niké Liga", "data": "21/11/2026", "casa": "Žilina", "visitante": "Banská Bystrica", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.26, "oddW": 1.16}, {"liga": "2ª Liga Austríaca", "data": "21/11/2026", "casa": "First Vienna", "visitante": "Schwarz-Weiß Bregenz", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.23}, {"liga": "Bundesliga", "data": "21/11/2026", "casa": "FC Union Berlin", "visitante": "RB Leipzig", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 5, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.23, "oddW": 1.14}, {"liga": "Premier League", "data": "21/11/2026", "casa": "Tottenham Hotspur", "visitante": "Ipswich Town", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.18}, {"liga": "League Two", "data": "21/11/2026", "casa": "York City", "visitante": "Walsall", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 0.0, "oddW": 0.0}, {"liga": "League Two", "data": "21/11/2026", "casa": "Chesterfield", "visitante": "Shrewsbury Town", "htCasa": 3, "htVis": 1, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.22}, {"liga": "League Two", "data": "21/11/2026", "casa": "Cheltenham Town", "visitante": "Bristol Rovers", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.26}, {"liga": "League Two", "data": "21/11/2026", "casa": "Barnet", "visitante": "Port Vale", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.26}, {"liga": "League Two", "data": "21/11/2026", "casa": "Accrington Stanley", "visitante": "Salford City", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.3, "oddW": 1.23}, {"liga": "League One", "data": "21/11/2026", "casa": "Bradford City", "visitante": "Doncaster Rovers", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.3, "oddW": 1.23}, {"liga": "Championship", "data": "21/11/2026", "casa": "West Ham United", "visitante": "Preston North End", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.27, "oddW": 1.11}, {"liga": "Championship", "data": "21/11/2026", "casa": "Sheffield United", "visitante": "Watford", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série A (ITA)", "data": "22/11/2026", "casa": "Juventus", "visitante": "Venezia", "htCasa": 0, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.32, "oddW": 1.23}, {"liga": "Pro League", "data": "22/11/2026", "casa": "SK Beveren", "visitante": "Gent", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.29}, {"liga": "1ª Lig", "data": "22/11/2026", "casa": "Esenler Erokspor", "visitante": "Antalyaspor", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Premier League Cup", "data": "22/11/2026", "casa": "Brentford U21", "visitante": "Hull City U21", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Primeira Liga", "data": "22/11/2026", "casa": "Levski Sofia", "visitante": "Lokomotiv Sofia 1929", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Eredivisie", "data": "22/11/2026", "casa": "Sparta Rotterdam", "visitante": "AZ Alkmaar", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 5, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Admiral Bundesliga", "data": "22/11/2026", "casa": "Rheindorf Altach", "visitante": "Sturm Graz", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.32, "oddW": 1.27}, {"liga": "Super Liga", "data": "22/11/2026", "casa": "IMT Novi Beograd", "visitante": "Partizan", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Premier League", "data": "22/11/2026", "casa": "Hull City", "visitante": "Brighton & Hove Albion", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.32, "oddW": 1.17}, {"liga": "1ª SNL", "data": "22/11/2026", "casa": "Maribor", "visitante": "Nafta", "htCasa": 1, "htVis": 1, "ftCasa": 5, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Challenger Pro League", "data": "22/11/2026", "casa": "K. Beerschot V.A.", "visitante": "Jong KRC Genk U23", "htCasa": 2, "htVis": 0, "ftCasa": 5, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Super League", "data": "22/11/2026", "casa": "Panathinaikos", "visitante": "OFI", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.26, "oddW": 1.18}, {"liga": "Eliteserien", "data": "22/11/2026", "casa": "Aalesund", "visitante": "Rosenborg", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Super Liga", "data": "22/11/2026", "casa": "Mačva Šabac", "visitante": "Vojvodina", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 5, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Bundesliga", "data": "22/11/2026", "casa": "Werder Bremen", "visitante": "Hamburger SV", "htCasa": 0, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.22}, {"liga": "Niké Liga", "data": "22/11/2026", "casa": "Dunajská Streda", "visitante": "Komárno", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "La Liga", "data": "22/11/2026", "casa": "Osasuna", "visitante": "Málaga", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série A (BRA)", "data": "22/11/2026", "casa": "Athletico PR", "visitante": "Remo", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga Pro", "data": "22/11/2026", "casa": "Orense", "visitante": "Mushuc Runa", "htCasa": 1, "htVis": 3, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga de Fútbol Profesional", "data": "22/11/2026", "casa": "Real Potosí", "visitante": "Club Bolívar", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.23}, {"liga": "Liga Profesional de Fútbol", "data": "22/11/2026", "casa": "Rosario Central", "visitante": "Gimnasia y Esgrima Mendoza", "htCasa": 3, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série A (ITA)", "data": "22/11/2026", "casa": "Atalanta", "visitante": "Inter", "htCasa": 1, "htVis": 2, "ftCasa": 4, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "La Liga", "data": "22/11/2026", "casa": "Getafe", "visitante": "Atlético de Madrid", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Primera División", "data": "22/11/2026", "casa": "Sporting Cristal", "visitante": "Cienciano", "htCasa": 2, "htVis": 1, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Major League Soccer", "data": "22/11/2026", "casa": "Nashville SC", "visitante": "Cincinnati", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série A", "data": "22/11/2026", "casa": "Fluminense", "visitante": "Mirassol", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.39, "oddW": 1.29}, {"liga": "Liga Pro", "data": "22/11/2026", "casa": "LDU Quito", "visitante": "Aucas", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.43, "oddW": 1.37}, {"liga": "Liga de Fútbol Profesional", "data": "22/11/2026", "casa": "San Antonio Bulo Bulo", "visitante": "Always Ready", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Major League Soccer", "data": "22/11/2026", "casa": "Chicago Fire", "visitante": "Charlotte", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.23, "oddW": 1.13}, {"liga": "Liga MX", "data": "22/11/2026", "casa": "Tigres UANL", "visitante": "América", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.31, "oddW": 1.22}, {"liga": "K League 2", "data": "22/11/2026", "casa": "Daegu", "visitante": "Gimhae City", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.2, "oddW": 0.0}, {"liga": "1ª Lig", "data": "22/11/2026", "casa": "Batman Petrolspor", "visitante": "Muğlaspor", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 1.25}, {"liga": "Primeira Liga", "data": "22/11/2026", "casa": "Botev Vratsa", "visitante": "CSKA 1948 Sofia", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.38}, {"liga": "Premier League", "data": "22/11/2026", "casa": "Dinamo Moskva", "visitante": "Krasnodar", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.3, "oddW": 1.15}, {"liga": "Taça de Portugal", "data": "22/11/2026", "casa": "Sanjoanense", "visitante": "Académica", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.3}, {"liga": "Ekstraklasa", "data": "22/11/2026", "casa": "Raków Częstochowa", "visitante": "Widzew Lodz", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.34, "oddW": 1.21}, {"liga": "J2-League", "data": "22/11/2026", "casa": "Tokushima Vortis", "visitante": "Shonan Bellmare", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.57, "oddW": 1.3}, {"liga": "K League 1", "data": "22/11/2026", "casa": "Gwangju", "visitante": "Bucheon 1995", "htCasa": 1, "htVis": 2, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.27}, {"liga": "K League 1", "data": "22/11/2026", "casa": "Gimcheon Sangmu", "visitante": "Jeju United", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.17}, {"liga": "K League 2", "data": "22/11/2026", "casa": "Seoul E.", "visitante": "Chungnam Asan", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.22}, {"liga": "K League 2", "data": "22/11/2026", "casa": "Paju Citizen", "visitante": "Cheonan City", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.47, "oddW": 1.29}, {"liga": "Série C: Grupo A", "data": "22/11/2026", "casa": "Pro Vercelli", "visitante": "Novara", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.47, "oddW": 1.29}, {"liga": "Obos-Ligaen", "data": "22/11/2026", "casa": "Odd", "visitante": "Bryne", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.25}, {"liga": "Allsvenskan", "data": "22/11/2026", "casa": "Sirius", "visitante": "Djurgården", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.21}, {"liga": "Série C: Grupo A", "data": "22/11/2026", "casa": "Alcione", "visitante": "Ospitaletto", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.44, "oddW": 1.28}, {"liga": "Série C: Grupo B", "data": "22/11/2026", "casa": "Livorno", "visitante": "Ravenna", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.39, "oddW": 1.25}, {"liga": "Série A", "data": "22/11/2026", "casa": "Sassuolo", "visitante": "Genoa", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.45, "oddW": 1.24}, {"liga": "Chance Liga", "data": "22/11/2026", "casa": "Slovácko", "visitante": "Hradec Králové", "htCasa": 1, "htVis": 2, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.22}, {"liga": "Primera División", "data": "22/11/2026", "casa": "Huachipato", "visitante": "Concepcion", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.5, "oddW": 1.3}, {"liga": "Allsvenskan", "data": "22/11/2026", "casa": "Brommapojkarna", "visitante": "Halmstad", "htCasa": 0, "htVis": 3, "ftCasa": 0, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.34, "oddW": 1.17}, {"liga": "Eliteserien", "data": "22/11/2026", "casa": "Kristiansund", "visitante": "Sandefjord", "htCasa": 2, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.15}, {"liga": "Ligue 1", "data": "22/11/2026", "casa": "Lorient", "visitante": "Rennes", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.49, "oddW": 1.32}, {"liga": "Allsvenskan", "data": "23/11/2026", "casa": "Örgryte", "visitante": "Kalmar", "htCasa": 2, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.19}, {"liga": "Série C: Grupo B", "data": "23/11/2026", "casa": "Grosseto", "visitante": "Guidonia Montecelio 1937", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.34, "oddW": 1.24}, {"liga": "Ligue 2", "data": "23/11/2026", "casa": "Sochaux", "visitante": "Dunkerque", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.44, "oddW": 1.3}, {"liga": "Ligue 2", "data": "23/11/2026", "casa": "Nantes", "visitante": "Grenoble Foot 38", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.24}, {"liga": "Série A", "data": "23/11/2026", "casa": "Internacional", "visitante": "Vitória", "htCasa": 1, "htVis": 2, "ftCasa": 2, "ftVis": 5, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.45, "oddW": 1.22}, {"liga": "Série A", "data": "23/11/2026", "casa": "Santos", "visitante": "Grêmio", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.18}, {"liga": "Ekstraklasa", "data": "22/11/2026", "casa": "Wisła Płock", "visitante": "Legia Warszawa", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.54, "oddW": 1.2}, {"liga": "Eliteserien", "data": "22/11/2026", "casa": "Sarpsborg 08", "visitante": "Lillestrøm", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.25, "oddW": 1.16}, {"liga": "Liga de Fútbol Profesional", "data": "22/11/2026", "casa": "Real Potosí", "visitante": "Club Bolívar", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.21}, {"liga": "División 1", "data": "22/11/2026", "casa": "Olimpia", "visitante": "Sportivo Trinidense", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.28}, {"liga": "Série A", "data": "22/11/2026", "casa": "Fluminense", "visitante": "Mirassol", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.39, "oddW": 1.29}, {"liga": "Primera División", "data": "22/11/2026", "casa": "Metropolitanos", "visitante": "Deportivo La Guaira", "htCasa": 1, "htVis": 2, "ftCasa": 1, "ftVis": 5, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.19}, {"liga": "Super League", "data": "23/11/2026", "casa": "Asteras Tripolis", "visitante": "Aris", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.62, "oddW": 1.49}, {"liga": "Premier League (EGY)", "data": "23/11/2026", "casa": "El Gounah", "visitante": "Zamalek", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.54, "oddW": 1.27}, {"liga": "1ª SNL", "data": "23/11/2026", "casa": "Koper", "visitante": "Aluminij", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.31, "oddW": 1.2}, {"liga": "Superliga", "data": "23/11/2026", "casa": "Sepsi", "visitante": "Rapid Bucuresti", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.46, "oddW": 1.31}, {"liga": "Liga de Fútbol Profesional", "data": "23/11/2026", "casa": "Real Oruro", "visitante": "Guabirá", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.21, "oddW": 1.14}, {"liga": "Premier League (ENG)", "data": "23/11/2026", "casa": "Brentford", "visitante": "Everton", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.43, "oddW": 1.17}, {"liga": "División 1", "data": "23/11/2026", "casa": "2 de Mayo", "visitante": "Sportivo San Lorenzo", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.3, "oddW": 1.18}, {"liga": "Premier League", "data": "24/11/2026", "casa": "Al Masry", "visitante": "Asyut Petrol", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.43, "oddW": 1.3}, {"liga": "Série B", "data": "24/11/2026", "casa": "Palermo", "visitante": "Südtirol", "htCasa": 3, "htVis": 0, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.34, "oddW": 1.18}, {"liga": "EFL Trophy", "data": "24/11/2026", "casa": "Oxford United", "visitante": "Tottenham U21", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.19, "oddW": 1.11}, {"liga": "EFL Trophy", "data": "24/11/2026", "casa": "Salford City", "visitante": "Sunderland U21", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.15, "oddW": 1.1}, {"liga": "League Two", "data": "24/11/2026", "casa": "Crawley Town", "visitante": "Barnet", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.35, "oddW": 1.23}, {"liga": "League One", "data": "24/11/2026", "casa": "Bradford City", "visitante": "Barnsley", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.33, "oddW": 1.17}, {"liga": "Championship", "data": "24/11/2026", "casa": "Portsmouth", "visitante": "West Ham United", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.41, "oddW": 1.23}, {"liga": "Série B", "data": "24/11/2026", "casa": "Cesena", "visitante": "Ascoli", "htCasa": 1, "htVis": 0, "ftCasa": 5, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.46, "oddW": 1.26}, {"liga": "League One", "data": "24/11/2026", "casa": "Stevenage", "visitante": "Sheffield Wednesday", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.49, "oddW": 1.34}, {"liga": "Premiership", "data": "24/11/2026", "casa": "Rangers", "visitante": "Aberdeen", "htCasa": 0, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.2, "oddW": 1.1}, {"liga": "Série A", "data": "24/11/2026", "casa": "Chapecoense", "visitante": "Palmeiras", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.25}, {"liga": "Copa do Chile", "data": "24/11/2026", "casa": "Coquimbo Unido", "visitante": "Unión La Calera", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.18}, {"liga": "Liga dos Campeões da AFC", "data": "24/11/2026", "casa": "Daejeon Citizen", "visitante": "Beijing Guoan", "htCasa": 3, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.31, "oddW": 1.12}, {"liga": "Liga dos Campeões da AFC", "data": "24/11/2026", "casa": "Shanghai Port", "visitante": "Buriram United", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.33, "oddW": 1.2}, {"liga": "UEFA Youth League", "data": "24/11/2026", "casa": "Slovan Bratislava U19", "visitante": "Real Betis U19", "htCasa": 1, "htVis": 2, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.17, "oddW": 1.08}, {"liga": "Série B", "data": "24/11/2026", "casa": "Palermo", "visitante": "Südtirol", "htCasa": 3, "htVis": 0, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.31, "oddW": 1.2}, {"liga": "Liga dos Campeões da AFC", "data": "24/11/2026", "casa": "Kyoto Sanga", "visitante": "Pohang Steelers", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.51, "oddW": 1.25}, {"liga": "Liga dos Campeões da AFC", "data": "24/11/2026", "casa": "Ratchaburi Mitrphol FC", "visitante": "Johor Darul Ta'zim", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.21, "oddW": 1.18}, {"liga": "Premier League", "data": "24/11/2026", "casa": "Orlando Pirates", "visitante": "Golden Arrows", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.5, "oddW": 1.27}, {"liga": "Liga dos Campeões", "data": "24/11/2026", "casa": "Bodø / Glimt", "visitante": "LASK", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.17, "oddW": 1.12}, {"liga": "Premier League", "data": "24/11/2026", "casa": "Arab Contractors FC", "visitante": "Olympic El Qanah", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.65, "oddW": 1.41}, {"liga": "Liga dos Campeões da AFC", "data": "24/11/2026", "casa": "Al Nassr", "visitante": "Al Sadd", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.17, "oddW": 1.07}, {"liga": "Série B", "data": "24/11/2026", "casa": "Benevento", "visitante": "Empoli", "htCasa": 2, "htVis": 0, "ftCasa": 5, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.2}, {"liga": "Premier League Cup", "data": "24/11/2026", "casa": "Sheffield United U21", "visitante": "Millwall U21", "htCasa": 2, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.19}, {"liga": "League Two", "data": "24/11/2026", "casa": "Port Vale", "visitante": "Northampton Town", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.61, "oddW": 1.44}, {"liga": "League One", "data": "24/11/2026", "casa": "Bromley", "visitante": "Wycombe Wanderers", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.35, "oddW": 1.23}, {"liga": "Championship", "data": "24/11/2026", "casa": "Cardiff City", "visitante": "Preston North End", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.24, "oddW": 1.14}, {"liga": "Liga dos Campeões", "data": "24/11/2026", "casa": "Real Madrid", "visitante": "PSV", "htCasa": 0, "htVis": 1, "ftCasa": 5, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.13, "oddW": 1.06}, {"liga": "Liga dos Campeões", "data": "24/11/2026", "casa": "Arsenal", "visitante": "Borussia Dortmund", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.16}, {"liga": "Liga dos Campeões", "data": "24/11/2026", "casa": "Como", "visitante": "AEK Athens", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.25, "oddW": 1.13}, {"liga": "Liga dos Campeões", "data": "24/11/2026", "casa": "RB Leipzig", "visitante": "Lens", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.21, "oddW": 1.11}, {"liga": "Liga BetPlay", "data": "24/11/2026", "casa": "Millonarios", "visitante": "Atlético Bucaramanga", "htCasa": 2, "htVis": 1, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.53, "oddW": 1.28}, {"liga": "Liga BetPlay", "data": "24/11/2026", "casa": "América de Cali", "visitante": "Deportivo Cali", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.66, "oddW": 1.41}, {"liga": "Premier League", "data": "23/11/2026", "casa": "LNZ Cherkasy", "visitante": "Polissya Zhytomyr", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.56, "oddW": 1.41}, {"liga": "Liga dos Campeões da AFC", "data": "23/11/2026", "casa": "Neftchi", "visitante": "Al Hilal", "htCasa": 0, "htVis": 2, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.21, "oddW": 1.11}, {"liga": "Primeira Liga", "data": "23/11/2026", "casa": "Ludogorets", "visitante": "Dunav 2010", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.17}, {"liga": "Liga dos Campeões da AFC", "data": "23/11/2026", "casa": "Al Ain", "visitante": "Esteghlal", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.22}, {"liga": "Süper Lig", "data": "23/11/2026", "casa": "İstanbul Başakşehir", "visitante": "Çorum FK", "htCasa": 0, "htVis": 1, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.28, "oddW": 1.16}, {"liga": "Allsvenskan", "data": "23/11/2026", "casa": "Hammarby", "visitante": "IFK Göteborg", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.19, "oddW": 1.13}, {"liga": "Liga dos Campeões da AFC", "data": "23/11/2026", "casa": "Al Ittihad", "visitante": "Pakhtakor", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.14}, {"liga": "Premier League Cup", "data": "23/11/2026", "casa": "AFC Bournemouth U21", "visitante": "Leicester U21", "htCasa": 3, "htVis": 1, "ftCasa": 5, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.23, "oddW": 1.08}, {"liga": "Série C: Grupo A", "data": "23/11/2026", "casa": "Lecco", "visitante": "Lumezzane", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.26}, {"liga": "Premier League", "data": "23/11/2026", "casa": "Brentford", "visitante": "Everton", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.43, "oddW": 1.18}, {"liga": "Liga Profesional de Fútbol", "data": "23/11/2026", "casa": "Gimnasia La Plata", "visitante": "Newell's Old Boys", "htCasa": 1, "htVis": 0, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.57, "oddW": 1.34}, {"liga": "Major League Soccer", "data": "25/11/2026", "casa": "SJ Earthquakes", "visitante": "Houston Dynamo", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 1.21}, {"liga": "J-League", "data": "25/11/2026", "casa": "Avispa Fukuoka", "visitante": "Yokohama F. Marinos", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.22}, {"liga": "J2-League", "data": "25/11/2026", "casa": "Shonan Bellmare", "visitante": "Ventforet Kofu", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.25}, {"liga": "J2-League", "data": "25/11/2026", "casa": "Yokohama", "visitante": "Vegalta Sendai", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.22}, {"liga": "Premier League", "data": "25/11/2026", "casa": "Kryvbas Kryvyi Rih", "visitante": "Metalist 1925 Kharkiv", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.22, "oddW": 1.13}, {"liga": "Super Liga", "data": "25/11/2026", "casa": "Radnički Niš", "visitante": "Železničar Pančevo", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.46, "oddW": 1.31}, {"liga": "Liga dos Campeões da AFC", "data": "25/11/2026", "casa": "Nasaf", "visitante": "Al Khalidiyah", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.47, "oddW": 1.32}, {"liga": "Liga dos Campeões da AFC", "data": "25/11/2026", "casa": "Al Faysali", "visitante": "Al Rayyan", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.23}, {"liga": "Liga dos Campeões da AFC", "data": "25/11/2026", "casa": "Muharraq", "visitante": "Arkadag", "htCasa": 1, "htVis": 2, "ftCasa": 2, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.48, "oddW": 1.2}, {"liga": "Liga dos Campeões da AFC", "data": "25/11/2026", "casa": "Al Jazira", "visitante": "Gol Gohar", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.26}, {"liga": "UEFA Youth League", "data": "25/11/2026", "casa": "Hoffenheim U19", "visitante": "PAOK U19", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.23}, {"liga": "Liga dos Campeões", "data": "25/11/2026", "casa": "Sabah", "visitante": "FC Barcelona", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.12, "oddW": 1.06}, {"liga": "Premier League", "data": "25/11/2026", "casa": "ENPPI", "visitante": "Ceramica Cleopatra", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.54, "oddW": 1.22}, {"liga": "Série B", "data": "25/11/2026", "casa": "Pisa", "visitante": "Modena", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.38, "oddW": 1.28}, {"liga": "EFL Trophy", "data": "25/11/2026", "casa": "Fleetwood Town", "visitante": "Leeds United U21", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.27, "oddW": 1.15}, {"liga": "Championship", "data": "25/11/2026", "casa": "Watford", "visitante": "Blackburn Rovers", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.48, "oddW": 1.34}, {"liga": "Championship", "data": "25/11/2026", "casa": "Bolton Wanderers", "visitante": "West Bromwich Albion", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.39, "oddW": 1.26}, {"liga": "Liga dos Campeões", "data": "25/11/2026", "casa": "Paris Saint Germain", "visitante": "Roma", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.15}, {"liga": "Liga dos Campeões", "data": "25/11/2026", "casa": "LOSC Lille", "visitante": "FC Bayern München", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 1.21}, {"liga": "Liga dos Campeões", "data": "25/11/2026", "casa": "Inter", "visitante": "VfB Stuttgart", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.19, "oddW": 1.11}, {"liga": "J2-League", "data": "25/11/2026", "casa": "Omiya Ardija", "visitante": "Tokushima Vortis", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.3}, {"liga": "Liga dos Campeões da AFC", "data": "25/11/2026", "casa": "Kashima Antlers", "visitante": "Jeonbuk Motors", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.27, "oddW": 1.19}, {"liga": "Liga BetPlay", "data": "25/11/2026", "casa": "Santa Fe", "visitante": "Once Caldas", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.64, "oddW": 1.39}, {"liga": "Liga Profesional de Fútbol", "data": "25/11/2026", "casa": "Boca Juniors", "visitante": "Independiente Rivadavia", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.5, "oddW": 1.34}, {"liga": "Liga MX", "data": "25/11/2026", "casa": "Toluca", "visitante": "Atlas", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.28, "oddW": 1.13}, {"liga": "Liga BetPlay", "data": "25/11/2026", "casa": "Atlético Nacional", "visitante": "Independiente Medellín", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.2}, {"liga": "Liga dos Campeões da AFC Dois", "data": "26/11/2026", "casa": "Gangwon", "visitante": "Kitchee", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.32, "oddW": 1.19}, {"liga": "Liga dos Campeões da AFC Dois", "data": "26/11/2026", "casa": "Svay Rieng", "visitante": "Machida Zelvia", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.25}, {"liga": "Liga dos Campeões da AFC Dois", "data": "26/11/2026", "casa": "Wofoo Tai Po", "visitante": "Adelaide United", "htCasa": 0, "htVis": 3, "ftCasa": 1, "ftVis": 7, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.23, "oddW": 1.14}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Kairat", "visitante": "Mjällby", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.51, "oddW": 1.3}, {"liga": "Pro League", "data": "26/11/2026", "casa": "Al Faisaly", "visitante": "Al Diraiyah FC", "htCasa": 0, "htVis": 2, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.19}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Beşiktaş", "visitante": "Hapoel Be'er Sheva", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.26, "oddW": 1.15}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Olympique Marseille", "visitante": "Levski Sofia", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 1.3}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Dinamo Zagreb", "visitante": "Bayer 04 Leverkusen", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.28, "oddW": 1.17}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Viktoria Plzeň", "visitante": "Benfica", "htCasa": 3, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.33, "oddW": 1.12}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Union Saint-Gilloise", "visitante": "Lech Poznań", "htCasa": 0, "htVis": 2, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.28, "oddW": 1.14}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Celta de Vigo", "visitante": "AFC Bournemouth", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.45, "oddW": 1.24}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Salzburg", "visitante": "Ararat-Armenia", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.19, "oddW": 1.1}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Olympiacos F.C.", "visitante": "AC Milan", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.47, "oddW": 1.33}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Brighton & Hove Albion", "visitante": "Universitatea Craiova", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.07}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Ajax", "visitante": "Thun", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.12, "oddW": 1.11}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Brann", "visitante": "AGF", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.32, "oddW": 1.16}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Egnatia Rrogozhinë", "visitante": "Lincoln Red Imps", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.33, "oddW": 1.14}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Kauno Žalgiris", "visitante": "Riga", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.42, "oddW": 1.26}, {"liga": "League One", "data": "26/11/2026", "casa": "Doncaster Rovers", "visitante": "Huddersfield Town", "htCasa": 1, "htVis": 2, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.34, "oddW": 1.21}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "Olympique Lyonnais", "visitante": "Lillestrøm", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "TSG Hoffenheim", "visitante": "Sturm Graz", "htCasa": 0, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.2, "oddW": 1.09}, {"liga": "Liga Europa", "data": "26/11/2026", "casa": "OFI", "visitante": "Anderlecht", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 1.2}, {"liga": "Conference League", "data": "26/11/2026", "casa": "SC Freiburg", "visitante": "FC Twente", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.2}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Sporting Braga", "visitante": "KuPS", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 1.17}, {"liga": "Conference League", "data": "26/11/2026", "casa": "CSKA Sofia", "visitante": "Trabzonspor", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.32, "oddW": 1.21}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Gent", "visitante": "Estrela Vermelha", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.25}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Inter Club d'Escaldes", "visitante": "FC København", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.16}, {"liga": "Conference League", "data": "26/11/2026", "casa": "Hajduk Split", "visitante": "Sint-Truiden", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.39, "oddW": 1.24}, {"liga": "Série A", "data": "26/11/2026", "casa": "São Paulo", "visitante": "Remo", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.25}, {"liga": "Liga MX", "data": "27/11/2026", "casa": "León", "visitante": "Cruz Azul", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.39, "oddW": 1.24}, {"liga": "Pro League", "data": "27/11/2026", "casa": "Al-Qadsiah", "visitante": "Al-Fayha", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.2, "oddW": 1.11}, {"liga": "Chance Národní Liga", "data": "27/11/2026", "casa": "Vysočina Jihlava", "visitante": "Třinec", "htCasa": 1, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.15}, {"liga": "Superliga", "data": "27/11/2026", "casa": "Universitatea Cluj", "visitante": "Sepsi", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.38, "oddW": 1.24}, {"liga": "Stars League", "data": "27/11/2026", "casa": "Lusail City", "visitante": "Al-Arabi SC", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.29, "oddW": 1.21}, {"liga": "Super Liga", "data": "27/11/2026", "casa": "IMT Novi Beograd", "visitante": "Mačva Šabac", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.49, "oddW": 1.26}, {"liga": "1ª HNL", "data": "27/11/2026", "casa": "Istra 1961", "visitante": "Varaždin", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.31}, {"liga": "Ekstraklasa", "data": "27/11/2026", "casa": "Rakow Częstochowa", "visitante": "Piast Gliwice", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.31, "oddW": 1.16}, {"liga": "Chance Liga", "data": "27/11/2026", "casa": "SK Artis Brno", "visitante": "Slovácko", "htCasa": 1, "htVis": 1, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.37, "oddW": 1.23}, {"liga": "Chance Národní Liga", "data": "27/11/2026", "casa": "Dukla Praha", "visitante": "Táborsko", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.4, "oddW": 1.24}, {"liga": "Pro League", "data": "27/11/2026", "casa": "Al Ittihad", "visitante": "NEOM SC", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.35, "oddW": 1.23}, {"liga": "3. Liga", "data": "27/11/2026", "casa": "Hansa Rostock", "visitante": "Havelse", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.2, "oddW": 1.13}, {"liga": "First Division", "data": "27/11/2026", "casa": "Hvidovre", "visitante": "Kolding IF", "htCasa": 2, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.2}, {"liga": "Superliga", "data": "27/11/2026", "casa": "Petrolul 52", "visitante": "Argeș", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.49, "oddW": 1.35}, {"liga": "Eerste Divisie", "data": "27/11/2026", "casa": "NAC Breda", "visitante": "FC Den Bosch", "htCasa": 3, "htVis": 1, "ftCasa": 6, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.21, "oddW": 1.11}, {"liga": "Eerste Divisie", "data": "27/11/2026", "casa": "Jong Ajax", "visitante": "Heracles Almelo", "htCasa": 1, "htVis": 3, "ftCasa": 4, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.2, "oddW": 1.1}, {"liga": "Challenge League", "data": "27/11/2026", "casa": "Winterthur", "visitante": "Rapperswil-Jona", "htCasa": 4, "htVis": 0, "ftCasa": 6, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.13}, {"liga": "Challenge League", "data": "27/11/2026", "casa": "Étoile Carouge", "visitante": "Stade Lausanne-Ouchy", "htCasa": 0, "htVis": 2, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.21}, {"liga": "Ekstraklasa", "data": "27/11/2026", "casa": "Górnik Zabrze", "visitante": "Wisła Płock", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.23}, {"liga": "2ª Liga Austríaca", "data": "27/11/2026", "casa": "Wacker Innsbruck", "visitante": "First Vienna", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 0.0, "oddW": 1.33}, {"liga": "Série C: Grupo C", "data": "27/11/2026", "casa": "Cavese", "visitante": "Scafatese", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.5, "oddW": 1.32}, {"liga": "Ligue 1", "data": "27/11/2026", "casa": "Brest", "visitante": "Paris", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.22}, {"liga": "División 1", "data": "27/11/2026", "casa": "Nacional Asunción", "visitante": "Rubio Ñú", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.09, "oddW": 1.09}, {"liga": "La Liga", "data": "27/11/2026", "casa": "Levante", "visitante": "Racing Santander", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.33, "oddW": 1.19}, {"liga": "Série A", "data": "27/11/2026", "casa": "Fluminense", "visitante": "Cruzeiro", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.19}, {"liga": "División 1", "data": "27/11/2026", "casa": "Sportivo Luqueño", "visitante": "Olimpia", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.22}, {"liga": "Liga BetPlay", "data": "27/11/2026", "casa": "Deportivo Cali", "visitante": "Atlético Bucaramanga", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.55, "oddW": 1.32}, {"liga": "Liga BetPlay", "data": "27/11/2026", "casa": "Millonarios", "visitante": "América de Cali", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.6, "oddW": 1.45}, {"liga": "K League 2", "data": "28/11/2026", "casa": "Yongin City", "visitante": "Paju Citizen", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.33}, {"liga": "J-League", "data": "28/11/2026", "casa": "Kyoto Sanga", "visitante": "Cerezo Osaka", "htCasa": 2, "htVis": 1, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.22}, {"liga": "J-League", "data": "28/11/2026", "casa": "Shimizu S-Pulse", "visitante": "Urawa Reds", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.47, "oddW": 1.34}, {"liga": "J2-League", "data": "28/11/2026", "casa": "Omiya Ardija", "visitante": "Imabari", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.32, "oddW": 1.19}, {"liga": "J-League", "data": "28/11/2026", "casa": "Kashima Antlers", "visitante": "Fagiano Okayama", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.26}, {"liga": "K League 1", "data": "28/11/2026", "casa": "Bucheon 1995", "visitante": "Gimcheon Sangmu", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.53, "oddW": 1.28}, {"liga": "K League 1", "data": "28/11/2026", "casa": "Pohang Steelers", "visitante": "Gwangju", "htCasa": 2, "htVis": 2, "ftCasa": 2, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.54, "oddW": 1.32}, {"liga": "A-League (Austrália)", "data": "28/11/2026", "casa": "Central Coast Mariners", "visitante": "Auckland", "htCasa": 2, "htVis": 2, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.36, "oddW": 1.2}, {"liga": "1ª Lig", "data": "28/11/2026", "casa": "Bandırmaspor", "visitante": "Batman Petrolspor", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.26}, {"liga": "Primeira Liga", "data": "28/11/2026", "casa": "Lokomotiv Plovdiv", "visitante": "Spartak Varna", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.54, "oddW": 1.48}, {"liga": "Premier League", "data": "28/11/2026", "casa": "Dynamo Kyiv", "visitante": "Chornomorets", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.31, "oddW": 1.23}, {"liga": "2. Bundesliga", "data": "28/11/2026", "casa": "Hertha BSC", "visitante": "Karlsruher SC", "htCasa": 1, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.16}, {"liga": "Pro League", "data": "28/11/2026", "casa": "Al Hazm", "visitante": "Al Nassr", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.24, "oddW": 1.13}, {"liga": "League One", "data": "28/11/2026", "casa": "Milton Keynes Dons", "visitante": "Notts County", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.4, "oddW": 1.28}, {"liga": "Championship", "data": "28/11/2026", "casa": "Preston North End", "visitante": "Norwich City", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.34, "oddW": 1.2}, {"liga": "Championship", "data": "28/11/2026", "casa": "Lincoln City", "visitante": "Wolverhampton Wanderers", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.42, "oddW": 1.27}, {"liga": "Superliga", "data": "28/11/2026", "casa": "Voluntari", "visitante": "CFR Cluj", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.44, "oddW": 1.35}, {"liga": "First Division", "data": "28/11/2026", "casa": "HB Køge", "visitante": "Aarhus Fremad", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.41, "oddW": 1.32}, {"liga": "Super Liga", "data": "28/11/2026", "casa": "Radnik Surdulica", "visitante": "Vojvodina", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.43, "oddW": 1.2}, {"liga": "La Liga", "data": "28/11/2026", "casa": "Real Betis", "visitante": "Rayo Vallecano", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.32, "oddW": 1.16}, {"liga": "3. Liga", "data": "28/11/2026", "casa": "Waldhof Mannheim", "visitante": "Stuttgart II", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.3, "oddW": 1.17}, {"liga": "3. Liga", "data": "28/11/2026", "casa": "Rot-Weiss Essen", "visitante": "Hoffenheim II", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.29, "oddW": 1.18}, {"liga": "La Liga 2", "data": "28/11/2026", "casa": "Las Palmas", "visitante": "FC Andorra", "htCasa": 0, "htVis": 1, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.28, "oddW": 1.25}, {"liga": "1ª Lig", "data": "28/11/2026", "casa": "Vanspor FK", "visitante": "Bursaspor", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.23}, {"liga": "Stars League", "data": "28/11/2026", "casa": "Al Wakrah", "visitante": "Al Sadd", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.19, "oddW": 1.11}, {"liga": "Liga dos Campeões da CAF", "data": "28/11/2026", "casa": "Young Africans", "visitante": "MC Alger", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.73, "oddW": 1.63}, {"liga": "Premier League", "data": "28/11/2026", "casa": "CSKA Moskva", "visitante": "Zenit", "htCasa": 0, "htVis": 2, "ftCasa": 1, "ftVis": 4, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.15}, {"liga": "Série C: Grupo A", "data": "28/11/2026", "casa": "Novara", "visitante": "Alcione", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.43, "oddW": 1.37}, {"liga": "Série C: Grupo A", "data": "28/11/2026", "casa": "AC Carpi", "visitante": "Lecco", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.43, "oddW": 1.31}, {"liga": "Série C: Grupo B", "data": "28/11/2026", "casa": "Guidonia Montecelio 1937", "visitante": "Campobasso", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.41, "oddW": 1.28}, {"liga": "Série A", "data": "28/11/2026", "casa": "Frosinone", "visitante": "Parma", "htCasa": 0, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.23, "oddW": 1.13}, {"liga": "Série B", "data": "28/11/2026", "casa": "Carrarese", "visitante": "Juve Stabia", "htCasa": 0, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.44, "oddW": 1.29}, {"liga": "Série B", "data": "28/11/2026", "casa": "Ascoli", "visitante": "Virtus Entella", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.44, "oddW": 1.3}, {"liga": "Liga dos Emirados Árabes", "data": "28/11/2026", "casa": "Al Wasl", "visitante": "Al Dhafra", "htCasa": 3, "htVis": 0, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.19, "oddW": 1.11}, {"liga": "Pro League", "data": "28/11/2026", "casa": "Al Ettifaq", "visitante": "Al Hilal", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.2, "oddW": 1.11}, {"liga": "Niké Liga", "data": "28/11/2026", "casa": "Podbrezová", "visitante": "Dunajská Streda", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.3, "oddW": 1.16}, {"liga": "2ª Liga Austríaca", "data": "28/11/2026", "casa": "Voitsberg", "visitante": "Austria Wien II", "htCasa": 2, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.17, "oddW": 1.12}, {"liga": "2ª Liga Austríaca", "data": "28/11/2026", "casa": "Rapid Wien II", "visitante": "Kapfenberger SV", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.25, "oddW": 1.15}, {"liga": "Bundesliga", "data": "28/11/2026", "casa": "Paderborn", "visitante": "Schalke 04", "htCasa": 3, "htVis": 0, "ftCasa": 8, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.32, "oddW": 1.14}, {"liga": "Bundesliga", "data": "28/11/2026", "casa": "Hamburger SV", "visitante": "FC Bayern München", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 1.26, "oddW": 1.28}, {"liga": "Eliteserien", "data": "28/11/2026", "casa": "Bodø / Glimt", "visitante": "KFUM", "htCasa": 3, "htVis": 0, "ftCasa": 6, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.15, "oddW": 1.06}, {"liga": "Super Liga", "data": "28/11/2026", "casa": "Čukarički", "visitante": "Mladost Lučani", "htCasa": 1, "htVis": 0, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.44, "oddW": 1.22}, {"liga": "Challenger Pro League", "data": "28/11/2026", "casa": "Patro Eisden Maasmechelen", "visitante": "Jong Gent", "htCasa": 3, "htVis": 0, "ftCasa": 7, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Premiership", "data": "28/11/2026", "casa": "Aberdeen", "visitante": "Dundee", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.23}, {"liga": "Pro League", "data": "28/11/2026", "casa": "Westerlo", "visitante": "La Louvière", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.34, "oddW": 1.25}, {"liga": "League Two", "data": "28/11/2026", "casa": "Walsall", "visitante": "Northampton Town", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.22}, {"liga": "League Two", "data": "28/11/2026", "casa": "Shrewsbury Town", "visitante": "Cheltenham Town", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.48, "oddW": 1.26}, {"liga": "League Two", "data": "28/11/2026", "casa": "Salford City", "visitante": "Gillingham", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.18}, {"liga": "League Two", "data": "28/11/2026", "casa": "Rochdale", "visitante": "Barnet", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.21}, {"liga": "League Two", "data": "28/11/2026", "casa": "Port Vale", "visitante": "Newport County", "htCasa": 0, "htVis": 0, "ftCasa": 3, "ftVis": 2, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.53, "oddW": 1.35}, {"liga": "League Two", "data": "28/11/2026", "casa": "Fleetwood Town", "visitante": "Accrington Stanley", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.45, "oddW": 1.3}, {"liga": "League One", "data": "28/11/2026", "casa": "Wycombe Wanderers", "visitante": "Bradford City", "htCasa": 1, "htVis": 2, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.24}, {"liga": "League One", "data": "28/11/2026", "casa": "Luton Town", "visitante": "Oxford United", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "League One", "data": "28/11/2026", "casa": "Leicester City", "visitante": "Mansfield Town", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.28, "oddW": 1.17}, {"liga": "Championship", "data": "28/11/2026", "casa": "West Ham United", "visitante": "Stoke City", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.37, "oddW": 1.24}, {"liga": "Championship", "data": "28/11/2026", "casa": "Millwall", "visitante": "Burnley", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.39, "oddW": 1.22}, {"liga": "Superliga", "data": "28/11/2026", "casa": "Corvinul", "visitante": "Farul Constanța", "htCasa": 0, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.46, "oddW": 1.32}, {"liga": "Copa da Escócia", "data": "28/11/2026", "casa": "Ross County", "visitante": "Brora Rangers", "htCasa": 2, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.15, "oddW": 1.09}, {"liga": "Copa da Escócia", "data": "28/11/2026", "casa": "Peterhead", "visitante": "Edinburgh City", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.35, "oddW": 1.25}, {"liga": "Copa da Escócia", "data": "28/11/2026", "casa": "Montrose", "visitante": "Hamilton Academical", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.38, "oddW": 1.21}, {"liga": "La Liga 2", "data": "28/11/2026", "casa": "Albacete", "visitante": "Tenerife", "htCasa": 1, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.27, "oddW": 1.18}, {"liga": "Eredivisie", "data": "28/11/2026", "casa": "Excelsior", "visitante": "Telstar", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.53, "oddW": 1.24}, {"liga": "Liga Portugal", "data": "28/11/2026", "casa": "Arouca", "visitante": "Rio Ave", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 0.0, "oddW": 0.0}, {"liga": "Admiral Bundesliga", "data": "28/11/2026", "casa": "Austria Wien", "visitante": "Wolfsberger AC", "htCasa": 1, "htVis": 0, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.28}, {"liga": "Premier League", "data": "28/11/2026", "casa": "Kruger United", "visitante": "Mamelodi Sundowns", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 5, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.4, "oddW": 1.25}, {"liga": "Liga dos Campeões da CAF", "data": "28/11/2026", "casa": "Pyramids FC", "visitante": "Maghreb Fès", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 0.0}, {"liga": "Liga dos Campeões da CAF", "data": "28/11/2026", "casa": "Zamalek", "visitante": "Club Africain", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 0.0}, {"liga": "Liga dos Campeões da CAF", "data": "28/11/2026", "casa": "ES Tunis", "visitante": "Wiliete", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.26, "oddW": 0.0}, {"liga": "Copa da França", "data": "28/11/2026", "casa": "Feurs", "visitante": "Annecy", "htCasa": 1, "htVis": 3, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.27, "oddW": 1.118}, {"liga": "2ª Liga Austríaca", "data": "28/11/2026", "casa": "Blau-Weiß Linz", "visitante": "Sturm Graz II", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.27, "oddW": 1.18}, {"liga": "Série C: Grupo C", "data": "28/11/2026", "casa": "Sorrento", "visitante": "Cosenza", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série C: Grupo A", "data": "28/11/2026", "casa": "Ospitaletto", "visitante": "Union Brescia", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série C: Grupo A", "data": "28/11/2026", "casa": "Lumezzane", "visitante": "Calcio Desenzano", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Eliteserien", "data": "28/11/2026", "casa": "Rosenborg", "visitante": "Molde", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Challenge League", "data": "28/11/2026", "casa": "Wil", "visitante": "Yverdon Sport", "htCasa": 2, "htVis": 0, "ftCasa": 4, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Challenge League", "data": "28/11/2026", "casa": "Neuchâtel Xamax", "visitante": "Stade Nyonnais", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.28, "oddW": 1.22}, {"liga": "Niké Liga", "data": "28/11/2026", "casa": "Slovan Bratislava", "visitante": "FK Košice", "htCasa": 0, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.24, "oddW": 1.14}, {"liga": "Chance Liga", "data": "28/11/2026", "casa": "Hradec Králové", "visitante": "Bohemians 1905", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.42, "oddW": 1.28}, {"liga": "Copa da França", "data": "28/11/2026", "casa": "Nîmes", "visitante": "Grenoble Foot 38", "htCasa": 1, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 1.61, "oddW": 1.35}, {"liga": "Premier League", "data": "28/11/2026", "casa": "Ipswich Town", "visitante": "Aston Villa", "htCasa": 1, "htVis": 2, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "La Liga", "data": "28/11/2026", "casa": "Elche", "visitante": "Atlético de Madrid", "htCasa": 1, "htVis": 3, "ftCasa": 2, "ftVis": 3, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Bundesliga", "data": "28/11/2026", "casa": "VfB Stuttgart", "visitante": "Eintracht Frankfurt", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Pro League", "data": "28/11/2026", "casa": "Al Ahli", "visitante": "Al Taawoun", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Superliga", "data": "28/11/2026", "casa": "FCSB", "visitante": "Csikszereda", "htCasa": 2, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga Portugal 2", "data": "28/11/2026", "casa": "Sporting CP II", "visitante": "Amarante", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga Portugal 2", "data": "28/11/2026", "casa": "Lusitania FC Lourosa", "visitante": "Vizela", "htCasa": 0, "htVis": 1, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Super League", "data": "28/11/2026", "casa": "Kifisia", "visitante": "Kalamata", "htCasa": 1, "htVis": 1, "ftCasa": 2, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Copa da França", "data": "28/11/2026", "casa": "Saint-Étienne", "visitante": "Villefranche", "htCasa": 2, "htVis": 0, "ftCasa": 5, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "NB I", "data": "28/11/2026", "casa": "Várda SE", "visitante": "Nyíregyháza Spartacus", "htCasa": 0, "htVis": 1, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série B", "data": "28/11/2026", "casa": "Palermo", "visitante": "Benevento", "htCasa": 3, "htVis": 0, "ftCasa": 3, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga dos Campeões da CAF", "data": "28/11/2026", "casa": "RSB Berkane", "visitante": "Colombe", "htCasa": 1, "htVis": 0, "ftCasa": 4, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Copa das Confederações", "data": "28/11/2026", "casa": "Raja Casablanca", "visitante": "ASKO de Kara", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 0.0, "oddW": 0.0}, {"liga": "Ekstraklasa", "data": "28/11/2026", "casa": "Wisła Kraków", "visitante": "Motor Lublin", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 1, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.26, "oddW": 1.14}, {"liga": "Major League Soccer", "data": "28/11/2026", "casa": "Houston Dynamo", "visitante": "SJ Earthquakes", "htCasa": 2, "htVis": 0, "ftCasa": 3, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Série A", "data": "28/11/2026", "casa": "Inter", "visitante": "Genoa", "htCasa": 3, "htVis": 0, "ftCasa": 4, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Ligue 1", "data": "28/11/2026", "casa": "Paris Saint Germain", "visitante": "Lorient", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 0, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Ligue 1", "data": "28/11/2026", "casa": "Le Mans", "visitante": "LOSC Lille", "htCasa": 1, "htVis": 0, "ftCasa": 2, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Pro League", "data": "28/11/2026", "casa": "Sporting Charleroi", "visitante": "SK Beveren", "htCasa": 0, "htVis": 0, "ftCasa": 0, "ftVis": 0, "colO": "RED", "colP": "RED", "status": "RED", "oddV": 0.0, "oddW": 0.0}, {"liga": "La Liga", "data": "28/11/2026", "casa": "Real Madrid", "visitante": "Deportivo Alavés", "htCasa": 0, "htVis": 1, "ftCasa": 1, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "La Liga 2", "data": "28/11/2026", "casa": "Real Valladolid", "visitante": "Real Sociedad II", "htCasa": 2, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Copa Libertadores", "data": "28/11/2026", "casa": "Palmeiras", "visitante": "Estudiantes", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 1.71, "oddW": 1.63}, {"liga": "Liga Portugal", "data": "28/11/2026", "casa": "Vitória Guimarães", "visitante": "Estrela Amadora", "htCasa": 1, "htVis": 1, "ftCasa": 1, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Primera División", "data": "28/11/2026", "casa": "Coquimbo Unido", "visitante": "Deportes Limache", "htCasa": 1, "htVis": 1, "ftCasa": 3, "ftVis": 1, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga de Fútbol Profesional", "data": "28/11/2026", "casa": "Guabirá", "visitante": "Universitario de Vinto", "htCasa": 0, "htVis": 1, "ftCasa": 0, "ftVis": 2, "colO": "GREEN", "colP": "-", "status": "OUTRO", "oddV": 0.0, "oddW": 0.0}, {"liga": "Liga Pro", "data": "28/11/2026", "casa": "Barcelona Guayaquil", "visitante": "Aucas", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 3, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 0.0, "oddW": 1.39}, {"liga": "Major League Soccer", "data": "28/11/2026", "casa": "Philadelphia Union", "visitante": "New England", "htCasa": 0, "htVis": 0, "ftCasa": 1, "ftVis": 0, "colO": "RED", "colP": "GREEN", "status": "GREEN", "oddV": 0.0, "oddW": 1.19}];
+    let lastSelectedFile = null;
+
+    const fileInput = document.getElementById('fileInput');
+    const btnForceRead = document.getElementById('btnForceRead');
+    const stakeInput = document.getElementById('stakeInput');
+    const bancaInicialInput = document.getElementById('bancaInicialInput');
+    const windowSizeInput = document.getElementById('windowSizeInput');
+    const ligaFilter = document.getElementById('ligaFilter');
+    const statusFilter = document.getElementById('statusFilter');
+    const alertBox = document.getElementById('alertBox');
+
+    const matrixPlacarSelect = document.getElementById('matrixPlacarSelect');
+    const matrixOddRangeSelect = document.getElementById('matrixOddRangeSelect');
+    const matrixLigaSelect = document.getElementById('matrixLigaSelect');
+    const matrixMinGamesInput = document.getElementById('matrixMinGamesInput');
+
+    function showAlert(msg, ok) {
+      alertBox.className = 'alert ' + (ok ? 'alert-ok' : 'alert-err');
+      alertBox.innerHTML = msg;
+    }
+
+    const formatBRL = (val) => val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    function formatExcelDate(val) {
+      if (val === undefined || val === null || val === '') return '-';
+      if (val instanceof Date && !isNaN(val)) {
+        return val.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+      }
+      const num = Number(val);
+      if (!isNaN(num) && num > 20000 && num < 80000) {
+        const date = new Date(Math.round((num - 25569) * 86400 * 1000));
+        return date.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+      }
+      const str = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        const parts = str.split('T')[0].split('-');
+        return parts[2] + '/' + parts[1] + '/' + parts[0];
+      }
+      return str;
+    }
+
+    function getWeekdayPT(ddmmyyyy) {
+      if (!ddmmyyyy || !ddmmyyyy.includes('/')) return '-';
+      const parts = ddmmyyyy.split('/');
+      if (parts.length !== 3) return '-';
+      const d = new Date(Date.UTC(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0])));
+      if (isNaN(d)) return '-';
+      const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+      return days[d.getUTCDay()];
+    }
+
+    function parseDateTimestamp(ddmmyyyy) {
+      if (!ddmmyyyy || !ddmmyyyy.includes('/')) return 0;
+      const parts = ddmmyyyy.split('/');
+      if (parts.length !== 3) return 0;
+      return Date.UTC(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+    }
+
+    function parseNumber(val) {
+      if (typeof val === 'number') return val;
+      if (!val) return 0;
+      return parseFloat(String(val).replace(',', '.')) || 0;
+    }
+
+    function getOddBucketLabel(odd) {
+      if (!odd || odd <= 0) return 'Sem Odd / 0.00';
+      if (odd < 1.20) return '1.01 - 1.19';
+      if (odd < 1.30) return '1.20 - 1.29';
+      if (odd < 1.40) return '1.30 - 1.39';
+      return '1.40+';
+    }
+
+    function get2TOddBucket(odd) {
+      if (!odd || odd <= 0) return 'SEM_ODD';
+      if (odd <= 1.15) return '1.01 - 1.15';
+      if (odd <= 1.22) return '1.16 - 1.22';
+      if (odd <= 1.29) return '1.23 - 1.29';
+      if (odd <= 1.39) return '1.30 - 1.39';
+      return '1.40+';
+    }
+
+    function get2TOddBucketDisplay(key) {
+      if (key === 'SEM_ODD') return 'Sem Odd / Não Preenchida';
+      return key;
+    }
+
+    function getProbPillClass(pct) {
+      if (pct >= 80) return 'pill-badge pill-high';
+      if (pct >= 65) return 'pill-badge pill-mid';
+      return 'pill-badge pill-low';
+    }
+
+    async function readXlsxFallback(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const u8 = new Uint8Array(arrayBuffer);
+      const decoder = new TextDecoder('utf-8');
+      const files = {};
+
+      let eocdOffset = -1;
+      for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      if (eocdOffset === -1) throw new Error('Formato de arquivo inválido.');
+
+      const cdOffset = view.getUint32(eocdOffset + 16, true);
+      const totalEntries = view.getUint16(eocdOffset + 10, true);
+      let ptr = cdOffset;
+
+      for (let i = 0; i < totalEntries; i++) {
+        if (view.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = view.getUint16(ptr + 10, true);
+        const compSize = view.getUint32(ptr + 20, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commentLen = view.getUint16(ptr + 32, true);
+        const localHeaderOffset = view.getUint32(ptr + 42, true);
+
+        const fileName = decoder.decode(u8.slice(ptr + 46, ptr + 46 + nameLen));
+        ptr += 46 + nameLen + extraLen + commentLen;
+
+        if (fileName.endsWith('.xml') || fileName.endsWith('.rels')) {
+          const lNameLen = view.getUint16(localHeaderOffset + 26, true);
+          const lExtraLen = view.getUint16(localHeaderOffset + 28, true);
+          const dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
+          const compData = u8.slice(dataStart, dataStart + compSize);
+
+          if (method === 0) {
+            files[fileName] = decoder.decode(compData);
+          } else if (method === 8) {
+            const ds = new DecompressionStream('deflate-raw');
+            const writer = ds.writable.getWriter();
+            writer.write(compData);
+            writer.close();
+            const outBuf = await new Response(ds.readable).arrayBuffer();
+            files[fileName] = decoder.decode(outBuf);
+          }
+        }
+      }
+
+      let targetSheetPath = 'xl/worksheets/sheet1.xml';
+      if (files['xl/workbook.xml'] && files['xl/_rels/workbook.xml.rels']) {
+        const wbDoc = new DOMParser().parseFromString(files['xl/workbook.xml'], 'text/xml');
+        const relsDoc = new DOMParser().parseFromString(files['xl/_rels/workbook.xml.rels'], 'text/xml');
+        const relMap = {};
+        const rels = relsDoc.getElementsByTagName('Relationship');
+        for (let i = 0; i < rels.length; i++) {
+          relMap[rels[i].getAttribute('Id')] = rels[i].getAttribute('Target');
+        }
+        const sheets = wbDoc.getElementsByTagName('sheet');
+        for (let i = 0; i < sheets.length; i++) {
+          const name = sheets[i].getAttribute('name') || '';
+          const rId = sheets[i].getAttribute('r:id');
+          if (name.toLowerCase() === 'resultados' && relMap[rId]) {
+            const target = relMap[rId].replace(/^\//, '');
+            targetSheetPath = target.startsWith('xl/') ? target : 'xl/' + target;
+            break;
+          }
+        }
+      }
+
+      const sharedStrings = [];
+      if (files['xl/sharedStrings.xml']) {
+        const xmlDoc = new DOMParser().parseFromString(files['xl/sharedStrings.xml'], 'text/xml');
+        const sis = xmlDoc.getElementsByTagName('si');
+        for (let i = 0; i < sis.length; i++) {
+          const ts = sis[i].getElementsByTagName('t');
+          let txt = '';
+          for (let j = 0; j < ts.length; j++) txt += ts[j].textContent;
+          sharedStrings.push(txt);
+        }
+      }
+
+      const sheetXml = files[targetSheetPath] || files['xl/worksheets/sheet1.xml'];
+      if (!sheetXml) throw new Error('Aba Resultados não encontrada.');
+
+      const sheetDoc = new DOMParser().parseFromString(sheetXml, 'text/xml');
+      const rowNodes = sheetDoc.getElementsByTagName('row');
+      const rows = [];
+
+      function colLettersToIndex(letters) {
+        let col = 0;
+        for (let i = 0; i < letters.length; i++) {
+          col = col * 26 + (letters.charCodeAt(i) - 64);
+        }
+        return col - 1;
+      }
+
+      for (let i = 0; i < rowNodes.length; i++) {
+        const rowArr = [];
+        const cells = rowNodes[i].getElementsByTagName('c');
+        for (let j = 0; j < cells.length; j++) {
+          const c = cells[j];
+          const ref = c.getAttribute('r') || '';
+          const colIdx = colLettersToIndex(ref.replace(/[0-9]/g, ''));
+          const type = c.getAttribute('t');
+          const vNode = c.getElementsByTagName('v')[0];
+          const isNode = c.getElementsByTagName('is')[0];
+          let val = '';
+          if (type === 's' && vNode) {
+            val = sharedStrings[parseInt(vNode.textContent, 10)] ?? '';
+          } else if (type === 'inlineStr' && isNode) {
+            val = isNode.textContent;
+          } else if (vNode) {
+            val = vNode.textContent;
+          }
+          rowArr[colIdx] = val;
+        }
+        rows.push(rowArr);
+      }
+      return rows;
+    }
+
+    function getMethodMatches() {
+      return allMatches.filter(m => m.colO === 'RED' && (m.colP === 'GREEN' || m.colP === 'RED'));
+    }
+
+    function populateSelectors() {
+      const methodList = getMethodMatches();
+      const prevLiga = ligaFilter.value;
+      const ligasMethodSet = new Set(methodList.map(m => m.liga));
+      ligaFilter.innerHTML = '<option value="TODAS">Todas as Ligas</option>';
+      Array.from(ligasMethodSet).sort().forEach(l => {
+        const opt = document.createElement('option');
+        opt.value = l;
+        opt.textContent = l;
+        ligaFilter.appendChild(opt);
+      });
+      ligaFilter.value = (prevLiga && ligasMethodSet.has(prevLiga)) ? prevLiga : 'TODAS';
+
+      const prevMatrixLiga = matrixLigaSelect.value;
+      const allLigasSet = new Set(allMatches.map(m => m.liga));
+      matrixLigaSelect.innerHTML = '<option value="TODAS">Todas as Ligas (' + allMatches.length + ' jogos)</option>';
+      Array.from(allLigasSet).sort().forEach(l => {
+        const opt = document.createElement('option');
+        opt.value = l;
+        opt.textContent = l;
+        matrixLigaSelect.appendChild(opt);
+      });
+      matrixLigaSelect.value = (prevMatrixLiga && allLigasSet.has(prevMatrixLiga)) ? prevMatrixLiga : 'TODAS';
+      const prevQuickLiga = quickLigaSelect.value;
+      quickLigaSelect.innerHTML = '<option value="TODAS">Todas as Ligas (' + allMatches.length + ')</option>';
+      Array.from(allLigasSet).sort().forEach(l => {
+        const opt = document.createElement('option');
+        opt.value = l;
+        opt.textContent = l;
+        quickLigaSelect.appendChild(opt);
+      });
+      quickLigaSelect.value = (prevQuickLiga && allLigasSet.has(prevQuickLiga)) ? prevQuickLiga : 'TODAS';
+
+      const prevPlacar = matrixPlacarSelect.value;
+      const scoreCounts = {};
+      allMatches.forEach(m => {
+        const sc = m.htCasa + 'x' + m.htVis;
+        scoreCounts[sc] = (scoreCounts[sc] || 0) + 1;
+      });
+      const sortedScores = Object.entries(scoreCounts).sort((a, b) => b[1] - a[1]);
+      matrixPlacarSelect.innerHTML = '<option value="TODOS">Todos os Placares no HT (' + allMatches.length + ' jogos)</option>';
+      sortedScores.forEach(([sc, cnt]) => {
+        const opt = document.createElement('option');
+        opt.value = sc;
+        opt.textContent = sc + ' no HT (' + cnt + ' jogos)';
+        matrixPlacarSelect.appendChild(opt);
+      });
+      matrixPlacarSelect.value = (prevPlacar && scoreCounts[prevPlacar]) ? prevPlacar : 'TODOS';
+    }
+
+    function extractRowsFromMatrix(rows) {
+      const parsed = [];
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length === 0) continue;
+
+        const liga = String(r[1] || '').trim();
+        if (!liga || liga.toLowerCase() === 'liga') continue;
+        if (r[6] === undefined || r[6] === '' || r[7] === undefined || r[7] === '' || r[8] === undefined || r[8] === '' || r[9] === undefined || r[9] === '') continue;
+
+        const colO = String(r[14] || '').trim().toUpperCase();
+        const colP = String(r[15] || '').trim().toUpperCase();
+
+        parsed.push({
+          liga: liga,
+          data: formatExcelDate(r[2]),
+          casa: String(r[4] || '').trim(),
+          visitante: String(r[5] || '').trim(),
+          htCasa: parseInt(r[6], 10) || 0,
+          htVis: parseInt(r[7], 10) || 0,
+          ftCasa: parseInt(r[8], 10) || 0,
+          ftVis: parseInt(r[9], 10) || 0,
+          colO: colO,
+          colP: colP,
+          status: colP === 'GREEN' ? 'GREEN' : (colP === 'RED' ? 'RED' : 'OUTRO'),
+          oddV: parseNumber(r[21]),
+          oddW: parseNumber(r[22])
+        });
+      }
+      return parsed;
+    }
+
+    async function handleSelectedFile() {
+      const file = (fileInput.files && fileInput.files[0]) || lastSelectedFile;
+      if (!file) {
+        showAlert('Clique em "Escolher arquivo" e selecione sua planilha (.xlsx / .xls).', false);
+        return;
+      }
+      lastSelectedFile = file;
+      document.getElementById('fileStatus').textContent = 'Lendo ' + file.name + '...';
+
+      try {
+        const buffer = await file.arrayBuffer();
+        let rows = [];
+        let usedSheet = 'Resultados';
+
+        if (typeof XLSX !== 'undefined') {
+          const data = new Uint8Array(buffer);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          usedSheet = workbook.SheetNames.includes('Resultados') ? 'Resultados' : workbook.SheetNames[0];
+          rows = XLSX.utils.sheet_to_json(workbook.Sheets[usedSheet], { header: 1, defval: '' });
+        } else {
+          rows = await readXlsxFallback(buffer);
+        }
+
+        allMatches = extractRowsFromMatrix(rows);
+        const methodCount = getMethodMatches().length;
+    
+    const quickScoreInput = document.getElementById('quickScoreInput');
+    const quickOddInput = document.getElementById('quickOddInput');
+    const quickOddTolSelect = document.getElementById('quickOddTolSelect');
+    const quickLigaSelect = document.getElementById('quickLigaSelect');
+    const btnClearQuick = document.getElementById('btnClearQuick');
+
+    function normalizeScoreInput(raw) {
+      if (!raw) return null;
+      const cleaned = String(raw).trim();
+      if (!cleaned) return null;
+      const match = cleaned.match(/^(\d+)\s*[xX\-:\s]\s*(\d+)$/);
+      if (match) {
+        return parseInt(match[1], 10) + 'x' + parseInt(match[2], 10);
+      }
+      if (/^\d{2}$/.test(cleaned)) {
+        return parseInt(cleaned[0], 10) + 'x' + parseInt(cleaned[1], 10);
+      }
+      return null;
+    }
+
+    function normalizeOddInput(raw) {
+      if (!raw) return null;
+      const val = parseFloat(String(raw).trim().replace(',', '.'));
+      if (isNaN(val) || val <= 1.0) return null;
+      return val;
+    }
+
+    function updateQuickLookup(syncTables) {
+      const parsedScore = normalizeScoreInput(quickScoreInput.value);
+      const parsedOdd = normalizeOddInput(quickOddInput.value);
+      const tolMode = quickOddTolSelect.value;
+      const selLiga = quickLigaSelect.value;
+
+      let subset = allMatches.filter(m => selLiga === 'TODAS' || m.liga === selLiga);
+      const descParts = [];
+
+      if (selLiga !== 'TODAS') descParts.push(selLiga);
+
+      if (parsedScore) {
+        subset = subset.filter(m => (m.htCasa + 'x' + m.htVis) === parsedScore);
+        descParts.push('HT ' + parsedScore);
+      } else if (quickScoreInput.value.trim() !== '') {
+        descParts.push('Formato placar: use ex. 2 x 0');
+      }
+
+      if (parsedOdd !== null) {
+        if (tolMode === 'FAIXA') {
+          const targetBucket = get2TOddBucket(parsedOdd);
+          subset = subset.filter(m => get2TOddBucket(m.oddW) === targetBucket);
+          descParts.push('Faixa ' + get2TOddBucketDisplay(targetBucket));
+        } else {
+          const tol = parseFloat(tolMode) || 0;
+          subset = subset.filter(m => m.oddW > 0 && Math.abs(m.oddW - parsedOdd) <= tol + 1e-9);
+          descParts.push(tol === 0 ? 'Odd @' + parsedOdd.toFixed(2) : 'Odd @' + (parsedOdd - tol).toFixed(2) + '–' + (parsedOdd + tol).toFixed(2));
+        }
+      }
+
+      const n = subset.length;
+      document.getElementById('quickLookupBadge').textContent = 'Encontrados: ' + n + ' jogo(s)';
+      document.getElementById('qResSample').textContent = n + (n === 1 ? ' jogo' : ' jogos');
+      document.getElementById('qResFilterDesc').textContent = descParts.length > 0 ? descParts.join(' | ') : 'Base completa (digite placar ou odd)';
+
+      if (n === 0) {
+        document.getElementById('qResP1').textContent = '-';
+        document.getElementById('qResP1Count').textContent = '0 jogos neste filtro';
+        document.getElementById('qResP2P3').textContent = '- / -';
+        document.getElementById('qResAvg2T').textContent = 'Tente aumentar a tolerância da odd';
+        document.getElementById('qResP0').textContent = '-';
+        document.getElementById('qResP0Count').textContent = '-';
+        document.getElementById('qResFairOdd').textContent = '-';
+        document.getElementById('qResEvStatus').textContent = 'Sem amostra suficiente';
+        document.getElementById('qResTopFT').textContent = '-';
+        document.getElementById('qResTopFTSub').textContent = '-';
+      } else {
+        let g1 = 0, g2 = 0, g3 = 0, g0 = 0, sum2T = 0;
+        const ftMap = {};
+
+        subset.forEach(m => {
+          const g2t = Math.max(0, (m.ftCasa + m.ftVis) - (m.htCasa + m.htVis));
+          sum2T += g2t;
+          if (g2t >= 1) g1++;
+          if (g2t >= 2) g2++;
+          if (g2t >= 3) g3++;
+          if (g2t === 0) g0++;
+
+          const ft = m.ftCasa + 'x' + m.ftVis;
+          ftMap[ft] = (ftMap[ft] || 0) + 1;
+        });
+
+        const p1 = (g1 / n) * 100;
+        const p2 = (g2 / n) * 100;
+        const p3 = (g3 / n) * 100;
+        const p0 = (g0 / n) * 100;
+        const avg2T = sum2T / n;
+        const fairOdd = p1 > 0 ? (100 / p1) : 0;
+
+        document.getElementById('qResP1').textContent = p1.toFixed(1) + '%';
+        document.getElementById('qResP1Count').textContent = g1 + ' de ' + n + ' jogos';
+        document.getElementById('qResP2P3').textContent = p2.toFixed(1) + '% / ' + p3.toFixed(1) + '%';
+        document.getElementById('qResAvg2T').textContent = 'Média gols 2ºT: ' + avg2T.toFixed(2);
+        document.getElementById('qResP0').textContent = p0.toFixed(1) + '%';
+        document.getElementById('qResP0Count').textContent = g0 + ' de ' + n + ' sem gol no 2ºT';
+        document.getElementById('qResFairOdd').textContent = fairOdd > 0 ? '@' + fairOdd.toFixed(2) : '-';
+
+        const evEl = document.getElementById('qResEvStatus');
+        if (parsedOdd !== null && fairOdd > 0) {
+          const evPct = ((p1 / 100) * parsedOdd - 1) * 100;
+          if (evPct >= 0) {
+            evEl.innerHTML = '<span class="text-green" style="font-weight:700;">+EV: +' + evPct.toFixed(1) + '%</span> (Odd acima da justa)';
+          } else {
+            evEl.innerHTML = '<span class="text-red" style="font-weight:700;">-EV: ' + evPct.toFixed(1) + '%</span> (Odd abaixo da justa)';
+          }
+        } else {
+          evEl.textContent = 'Digite uma odd para medir +EV';
+        }
+
+        const topFT = Object.entries(ftMap).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        document.getElementById('qResTopFT').textContent = topFT.map(([ft, c]) => ft + ' (' + ((c / n) * 100).toFixed(0) + '%)').join(' • ');
+        document.getElementById('qResTopFTSub').textContent = 'Top ' + topFT.length + ' placares finais mais comuns';
+      }
+
+      if (syncTables) {
+        if (parsedScore && Array.from(matrixPlacarSelect.options).some(o => o.value === parsedScore)) {
+          matrixPlacarSelect.value = parsedScore;
+        } else if (!parsedScore && quickScoreInput.value.trim() === '') {
+          matrixPlacarSelect.value = 'TODOS';
+        }
+
+        if (parsedOdd !== null) {
+          const bucket = get2TOddBucket(parsedOdd);
+          if (Array.from(matrixOddRangeSelect.options).some(o => o.value === bucket)) {
+            matrixOddRangeSelect.value = bucket;
+          }
+        } else if (quickOddInput.value.trim() === '') {
+          matrixOddRangeSelect.value = 'TODAS';
+        }
+
+        matrixLigaSelect.value = selLiga;
+        renderInteractiveHTFTMatrix();
+      }
+    }
+
+    [quickScoreInput, quickOddInput].forEach(el => {
+      el.addEventListener('input', () => updateQuickLookup(true));
+    });
+    [quickOddTolSelect, quickLigaSelect].forEach(el => {
+      el.addEventListener('change', () => updateQuickLookup(true));
+    });
+    btnClearQuick.addEventListener('click', () => {
+      quickScoreInput.value = '';
+      quickOddInput.value = '';
+      quickOddTolSelect.value = '0.03';
+      quickLigaSelect.value = 'TODAS';
+      matrixPlacarSelect.value = 'TODOS';
+      matrixOddRangeSelect.value = 'TODAS';
+      matrixLigaSelect.value = 'TODAS';
+      updateQuickLookup(true);
+    });
+
+    populateSelectors();
+        showAlert('Planilha <strong>' + file.name + '</strong> carregada! (' + allMatches.length + ' partidas totais | ' + methodCount + ' operações O=RED → P=GREEN/RED)', true);
+        document.getElementById('fileStatus').textContent = 'Arquivo: ' + file.name + ' (' + methodCount + ' operações)';
+        recalculateAndRender();
+      } catch (err) {
+        showAlert('Erro ao ler a planilha: ' + err.message + ' (Se estiver aberta no Excel, feche o Excel e tente novamente).', false);
+      }
+    }
+
+    fileInput.addEventListener('change', handleSelectedFile);
+    btnForceRead.addEventListener('click', handleSelectedFile);
+
+    [stakeInput, bancaInicialInput, windowSizeInput, ligaFilter, statusFilter].forEach(el => {
+      el.addEventListener('input', recalculateAndRender);
+      el.addEventListener('change', recalculateAndRender);
+    });
+
+    [matrixPlacarSelect, matrixOddRangeSelect, matrixLigaSelect, matrixMinGamesInput].forEach(el => {
+      el.addEventListener('change', renderInteractiveHTFTMatrix);
+    });
+
+    function selectMatrixScore(scoreStr) {
+      if (matrixPlacarSelect.value === scoreStr) {
+        matrixPlacarSelect.value = 'TODOS';
+      } else {
+        matrixPlacarSelect.value = scoreStr;
+      }
+      renderInteractiveHTFTMatrix();
+    }
+
+    function selectMatrixOddBucket(oddKey) {
+      if (matrixOddRangeSelect.value === oddKey) {
+        matrixOddRangeSelect.value = 'TODAS';
+      } else {
+        matrixOddRangeSelect.value = oddKey;
+      }
+      renderInteractiveHTFTMatrix();
+    }
+
+    function renderInteractiveHTFTMatrix() {
+      const selScore = matrixPlacarSelect.value;
+      const selOddRange = matrixOddRangeSelect.value;
+      const selLiga = matrixLigaSelect.value;
+      const minGames = parseInt(matrixMinGamesInput.value, 10) || 1;
+
+      const baseByLeague = allMatches.filter(m => selLiga === 'TODAS' || m.liga === selLiga);
+      document.getElementById('matrixSampleTotal').textContent = baseByLeague.length;
+
+      // 1. Table by Specific HT Score (filtered by League + Odd Range)
+      const baseForScoreTable = baseByLeague.filter(m => {
+        if (selOddRange === 'TODAS') return true;
+        return get2TOddBucket(m.oddW) === selOddRange;
+      });
+
+      const scoreMap = {};
+      baseForScoreTable.forEach(m => {
+        const sc = m.htCasa + 'x' + m.htVis;
+        if (!scoreMap[sc]) {
+          scoreMap[sc] = { placar: sc, jogos: 0, g1: 0, g2: 0, g3: 0, g0: 0, sum2T: 0 };
+        }
+        const g2t = Math.max(0, (m.ftCasa + m.ftVis) - (m.htCasa + m.htVis));
+        const item = scoreMap[sc];
+        item.jogos++;
+        item.sum2T += g2t;
+        if (g2t >= 1) item.g1++;
+        if (g2t >= 2) item.g2++;
+        if (g2t >= 3) item.g3++;
+        if (g2t === 0) item.g0++;
+      });
+
+      const scoreRows = Object.values(scoreMap)
+        .filter(r => r.jogos >= minGames)
+        .sort((a, b) => b.jogos - a.jogos);
+
+      const tbodyScore = document.getElementById('matrixByScoreBody');
+      tbodyScore.innerHTML = '';
+
+      if (scoreRows.length === 0) {
+        tbodyScore.innerHTML = '<tr><td colspan="7" class="center" style="padding:20px;color:#6b7280;">Nenhum placar encontrado com esses filtros.</td></tr>';
+      } else {
+        scoreRows.forEach(r => {
+          const p1 = (r.g1 / r.jogos) * 100;
+          const p2 = (r.g2 / r.jogos) * 100;
+          const p3 = (r.g3 / r.jogos) * 100;
+          const p0 = (r.g0 / r.jogos) * 100;
+          const avg2T = r.sum2T / r.jogos;
+          const isSel = selScore === r.placar;
+
+          const tr = document.createElement('tr');
+          tr.className = 'row-clickable' + (isSel ? ' row-selected' : '');
+          tr.addEventListener('click', () => selectMatrixScore(r.placar));
+
+          tr.innerHTML =
+            '<td style="font-weight:700; color:#fff;">' + r.placar + (isSel ? ' <span style="color:#38bdf8;font-size:11px;">(ativo)</span>' : '') + '</td>' +
+            '<td class="center mono" style="font-weight:700;">' + r.jogos + '</td>' +
+            '<td class="center mono"><span class="' + getProbPillClass(p1) + '">' + p1.toFixed(1) + '%</span> <small style="color:#6b7280;">(' + r.g1 + ')</small></td>' +
+            '<td class="center mono">' + p2.toFixed(1) + '% <small style="color:#6b7280;">(' + r.g2 + ')</small></td>' +
+            '<td class="center mono">' + p3.toFixed(1) + '% <small style="color:#6b7280;">(' + r.g3 + ')</small></td>' +
+            '<td class="center mono text-red">' + p0.toFixed(1) + '% <small style="color:#6b7280;">(' + r.g0 + ')</small></td>' +
+            '<td class="right mono text-amber" style="font-weight:700;">' + avg2T.toFixed(2) + '</td>';
+          tbodyScore.appendChild(tr);
+        });
+      }
+
+      // 2. Table by Odd Range at Start of 2T (filtered by League + Specific HT Score)
+      const baseForOddTable = baseByLeague.filter(m => {
+        if (selScore === 'TODOS') return true;
+        return (m.htCasa + 'x' + m.htVis) === selScore;
+      });
+
+      document.getElementById('oddMatrixSubtitle').textContent =
+        (selScore === 'TODOS' ? 'Todos os placares HT' : 'Placar HT: ' + selScore) + ' (' + baseForOddTable.length + ' jogos)';
+
+      const oddOrder = ['1.01 - 1.15', '1.16 - 1.22', '1.23 - 1.29', '1.30 - 1.39', '1.40+', 'SEM_ODD'];
+      const oddMap = {};
+      oddOrder.forEach(k => {
+        oddMap[k] = { key: k, label: get2TOddBucketDisplay(k), jogos: 0, g1: 0, g2: 0, g3: 0, g0: 0 };
+      });
+
+      baseForOddTable.forEach(m => {
+        const k = get2TOddBucket(m.oddW);
+        const item = oddMap[k];
+        const g2t = Math.max(0, (m.ftCasa + m.ftVis) - (m.htCasa + m.htVis));
+        item.jogos++;
+        if (g2t >= 1) item.g1++;
+        if (g2t >= 2) item.g2++;
+        if (g2t >= 3) item.g3++;
+        if (g2t === 0) item.g0++;
+      });
+
+      const tbodyOdd = document.getElementById('matrixByOddBody');
+      tbodyOdd.innerHTML = '';
+
+      oddOrder.forEach(k => {
+        const r = oddMap[k];
+        const p1 = r.jogos > 0 ? (r.g1 / r.jogos) * 100 : 0;
+        const p2 = r.jogos > 0 ? (r.g2 / r.jogos) * 100 : 0;
+        const p3 = r.jogos > 0 ? (r.g3 / r.jogos) * 100 : 0;
+        const p0 = r.jogos > 0 ? (r.g0 / r.jogos) * 100 : 0;
+        const fairOdd = p1 > 0 ? (100 / p1) : 0;
+        const isSel = selOddRange === k;
+
+        const tr = document.createElement('tr');
+        tr.className = 'row-clickable' + (isSel ? ' row-selected' : '');
+        tr.addEventListener('click', () => selectMatrixOddBucket(k));
+
+        tr.innerHTML =
+          '<td style="font-weight:700; color:#fff;">' + r.label + (isSel ? ' <span style="color:#fbbf24;font-size:11px;">(ativa)</span>' : '') + '</td>' +
+          '<td class="center mono" style="font-weight:700;">' + r.jogos + '</td>' +
+          '<td class="center mono">' + (r.jogos > 0 ? '<span class="' + getProbPillClass(p1) + '">' + p1.toFixed(1) + '%</span> <small style="color:#6b7280;">(' + r.g1 + ')</small>' : '-') + '</td>' +
+          '<td class="center mono">' + (r.jogos > 0 ? p2.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="center mono">' + (r.jogos > 0 ? p3.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="center mono text-red">' + (r.jogos > 0 ? p0.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="right mono text-blue" style="font-weight:700;">' + (fairOdd > 0 ? '@' + fairOdd.toFixed(2) : '-') + '</td>';
+        tbodyOdd.appendChild(tr);
+      });
+
+      // 3. Detailed Final Score (FT) Distribution for the exact combination (League + HT Score + Odd Range)
+      const exactSubset = baseForOddTable.filter(m => {
+        if (selOddRange === 'TODAS') return true;
+        return get2TOddBucket(m.oddW) === selOddRange;
+      });
+
+      const ftCounts = {};
+      exactSubset.forEach(m => {
+        const ft = m.ftCasa + 'x' + m.ftVis;
+        ftCounts[ft] = (ftCounts[ft] || 0) + 1;
+      });
+      const sortedFT = Object.entries(ftCounts).sort((a, b) => b[1] - a[1]);
+
+      const titleLabel =
+        'Placares Finais (FT) — ' +
+        (selScore === 'TODOS' ? 'Todos Placares HT' : 'HT ' + selScore) +
+        ' | ' +
+        (selOddRange === 'TODAS' ? 'Todas Odds' : 'Odd ' + get2TOddBucketDisplay(selOddRange));
+
+      document.getElementById('scoreDetailHeader').textContent = titleLabel;
+      document.getElementById('scoreDetailSummary').textContent = exactSubset.length + ' partida(s) neste recorte';
+
+      const chipsBox = document.getElementById('ftChipsContainer');
+      chipsBox.innerHTML = '';
+
+      if (sortedFT.length === 0) {
+        chipsBox.innerHTML = '<span style="color:#6b7280;font-size:12px;">Nenhuma partida encontrada para esta combinação exata.</span>';
+      } else {
+        sortedFT.forEach(([ft, cnt]) => {
+          const pct = (cnt / exactSubset.length) * 100;
+          const isNoGoalIn2T = (selScore !== 'TODOS' && ft === selScore);
+          const chip = document.createElement('div');
+          chip.className = 'ft-chip';
+          if (isNoGoalIn2T) chip.style.borderColor = '#f43f5e88';
+          chip.innerHTML =
+            '<strong class="' + (isNoGoalIn2T ? 'text-red' : 'text-green') + '">' + ft + '</strong>' +
+            '<span>' + pct.toFixed(1) + '% (' + cnt + ')</span>';
+          chipsBox.appendChild(chip);
+        });
+      }
+    }
+
+    function selectLeagueFromRanking(leagueName) {
+      if (ligaFilter.value === leagueName) {
+        ligaFilter.value = 'TODAS';
+      } else {
+        ligaFilter.value = leagueName;
+      }
+      recalculateAndRender();
+    }
+
+    function renderDailyReport(filteredMatches, stake, bancaInicial) {
+      const dayMap = {};
+
+      filteredMatches.forEach(m => {
+        const key = m.data || '-';
+        if (!dayMap[key]) {
+          dayMap[key] = {
+            data: key,
+            ts: parseDateTimestamp(key),
+            weekday: getWeekdayPT(key),
+            jogos: 0,
+            greens: 0,
+            reds: 0,
+            greenOddSum: 0,
+            greenOddCount: 0,
+            profit: 0
+          };
+        }
+        const item = dayMap[key];
+        item.jogos++;
+        if (m.status === 'GREEN') {
+          item.greens++;
+          item.profit += stake * (m.oddW - 1);
+          if (m.oddW > 0) {
+            item.greenOddSum += m.oddW;
+            item.greenOddCount++;
+          }
+        } else {
+          item.reds++;
+          item.profit -= stake;
+        }
+      });
+
+      const daysList = Object.values(dayMap).sort((a, b) => a.ts - b.ts);
+      const tbody = document.getElementById('dailyReportBody');
+      tbody.innerHTML = '';
+
+      if (daysList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="center" style="padding: 24px; color: #6b7280;">Sem dados diários para exibir.</td></tr>';
+        document.getElementById('dailyPosNeg').textContent = '-';
+        document.getElementById('dailyAvgProfit').textContent = '-';
+        document.getElementById('dailyBestDay').textContent = '-';
+        document.getElementById('dailyWorstDay').textContent = '-';
+        return;
+      }
+
+      let runningBank = bancaInicial;
+      let posDays = 0;
+      let negDays = 0;
+      let sumDailyProfit = 0;
+      let bestDay = daysList[0];
+      let worstDay = daysList[0];
+
+      daysList.forEach(d => {
+        runningBank += d.profit;
+        sumDailyProfit += d.profit;
+        if (d.profit > 0.001) posDays++;
+        else if (d.profit < -0.001) negDays++;
+
+        if (d.profit > bestDay.profit) bestDay = d;
+        if (d.profit < worstDay.profit) worstDay = d;
+
+        const winRate = d.jogos > 0 ? (d.greens / d.jogos) * 100 : 0;
+        const avgOddGreen = d.greenOddCount > 0 ? (d.greenOddSum / d.greenOddCount) : 0;
+        const invested = d.jogos * stake;
+        const roi = invested > 0 ? (d.profit / invested) * 100 : 0;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td style="font-weight:600; color:#fff; white-space:nowrap;">' + d.data + '</td>' +
+          '<td style="color:#9ca3af;">' + d.weekday + '</td>' +
+          '<td class="center mono">' + d.jogos + '</td>' +
+          '<td class="center mono text-green" style="font-weight:700;">' + d.greens + '</td>' +
+          '<td class="center mono text-red" style="font-weight:700;">' + d.reds + '</td>' +
+          '<td class="center mono">' + winRate.toFixed(1) + '%</td>' +
+          '<td class="right mono text-amber" style="font-weight:700;">' + (avgOddGreen > 0 ? avgOddGreen.toFixed(2) : '-') + '</td>' +
+          '<td class="right mono ' + (roi >= 0 ? 'text-green' : 'text-red') + '">' + (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%</td>' +
+          '<td class="right mono ' + (d.profit >= 0 ? 'text-green' : 'text-red') + '" style="font-weight:700;">' + (d.profit >= 0 ? '+' : '') + formatBRL(d.profit) + '</td>' +
+          '<td class="right mono" style="font-weight:700; color:#fff;">' + formatBRL(runningBank) + '</td>';
+        tbody.appendChild(tr);
+      });
+
+      const avgProfit = sumDailyProfit / daysList.length;
+      document.getElementById('dailyPosNeg').innerHTML = '<span class="text-green">' + posDays + ' positivos</span> / <span class="text-red">' + negDays + ' negativos</span> (' + daysList.length + ' dias)';
+      const avgEl = document.getElementById('dailyAvgProfit');
+      avgEl.textContent = (avgProfit >= 0 ? '+' : '') + formatBRL(avgProfit) + ' / dia';
+      avgEl.className = avgProfit >= 0 ? 'text-green' : 'text-red';
+
+      document.getElementById('dailyBestDay').textContent = bestDay.data + ' (' + (bestDay.profit >= 0 ? '+' : '') + formatBRL(bestDay.profit) + ')';
+      document.getElementById('dailyWorstDay').textContent = worstDay.data + ' (' + (worstDay.profit >= 0 ? '+' : '') + formatBRL(worstDay.profit) + ')';
+    }
+
+    function renderOddBuckets(filteredMatches, stake) {
+      const order = ['1.01 - 1.19', '1.20 - 1.29', '1.30 - 1.39', '1.40+', 'Sem Odd / 0.00'];
+      const map = {};
+      order.forEach(k => {
+        map[k] = { faixa: k, jogos: 0, greens: 0, reds: 0, profit: 0 };
+      });
+
+      filteredMatches.forEach(m => {
+        const k = getOddBucketLabel(m.oddW);
+        const item = map[k];
+        item.jogos++;
+        if (m.status === 'GREEN') {
+          item.greens++;
+          item.profit += stake * (m.oddW - 1);
+        } else {
+          item.reds++;
+          item.profit -= stake;
+        }
+      });
+
+      const tbody = document.getElementById('oddBucketsBody');
+      tbody.innerHTML = '';
+
+      order.forEach(k => {
+        const item = map[k];
+        const winRate = item.jogos > 0 ? (item.greens / item.jogos) * 100 : 0;
+        const invested = item.jogos * stake;
+        const roi = invested > 0 ? (item.profit / invested) * 100 : 0;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td style="font-weight:600; color:#fff;">' + item.faixa + '</td>' +
+          '<td class="center mono">' + item.jogos + '</td>' +
+          '<td class="center mono"><span class="text-green">' + item.greens + '</span> / <span class="text-red">' + item.reds + '</span></td>' +
+          '<td class="center mono">' + (item.jogos > 0 ? winRate.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="right mono ' + (roi >= 0 ? 'text-green' : 'text-red') + '">' + (item.jogos > 0 ? (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="right mono ' + (item.profit >= 0 ? 'text-green' : 'text-red') + '" style="font-weight:700;">' + (item.profit >= 0 ? '+' : '') + formatBRL(item.profit) + '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderWeekdayPerformance(filteredMatches, stake) {
+      const order = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+      const map = {};
+      order.forEach(k => {
+        map[k] = { dia: k, jogos: 0, greens: 0, reds: 0, profit: 0 };
+      });
+
+      filteredMatches.forEach(m => {
+        const w = getWeekdayPT(m.data);
+        if (!map[w]) return;
+        const item = map[w];
+        item.jogos++;
+        if (m.status === 'GREEN') {
+          item.greens++;
+          item.profit += stake * (m.oddW - 1);
+        } else {
+          item.reds++;
+          item.profit -= stake;
+        }
+      });
+
+      const tbody = document.getElementById('weekdayBody');
+      tbody.innerHTML = '';
+
+      order.forEach(k => {
+        const item = map[k];
+        const winRate = item.jogos > 0 ? (item.greens / item.jogos) * 100 : 0;
+        const invested = item.jogos * stake;
+        const roi = invested > 0 ? (item.profit / invested) * 100 : 0;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td style="font-weight:600; color:#fff;">' + item.dia + '</td>' +
+          '<td class="center mono">' + item.jogos + '</td>' +
+          '<td class="center mono"><span class="text-green">' + item.greens + '</span> / <span class="text-red">' + item.reds + '</span></td>' +
+          '<td class="center mono">' + (item.jogos > 0 ? winRate.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="right mono ' + (roi >= 0 ? 'text-green' : 'text-red') + '">' + (item.jogos > 0 ? (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="right mono ' + (item.profit >= 0 ? 'text-green' : 'text-red') + '" style="font-weight:700;">' + (item.profit >= 0 ? '+' : '') + formatBRL(item.profit) + '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderLeagueRanking(methodMatches, stake) {
+      const leagueMap = {};
+
+      methodMatches.forEach(m => {
+        if (!leagueMap[m.liga]) {
+          leagueMap[m.liga] = {
+            liga: m.liga,
+            total: 0,
+            greens: 0,
+            reds: 0,
+            greenOddSum: 0,
+            greenOddCount: 0,
+            profit: 0
+          };
+        }
+        const item = leagueMap[m.liga];
+        item.total++;
+        if (m.status === 'GREEN') {
+          item.greens++;
+          item.profit += stake * (m.oddW - 1);
+          if (m.oddW > 0) {
+            item.greenOddSum += m.oddW;
+            item.greenOddCount++;
+          }
+        } else {
+          item.reds++;
+          item.profit -= stake;
+        }
+      });
+
+      const rankingList = Object.values(leagueMap).sort((a, b) => {
+        if (Math.abs(b.profit - a.profit) > 0.001) return b.profit - a.profit;
+        return b.greens - a.greens;
+      });
+
+      const tbody = document.getElementById('leagueRankingBody');
+      tbody.innerHTML = '';
+
+      if (rankingList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="center" style="padding: 24px; color: #6b7280;">Sem dados de ligas para exibir.</td></tr>';
+        return;
+      }
+
+      rankingList.forEach((item, idx) => {
+        const pos = idx + 1;
+        const winRate = item.total > 0 ? (item.greens / item.total) * 100 : 0;
+        const avgOddGreen = item.greenOddCount > 0 ? (item.greenOddSum / item.greenOddCount) : 0;
+        const invested = item.total * stake;
+        const roi = invested > 0 ? (item.profit / invested) * 100 : 0;
+
+        let rankClass = 'rank-badge';
+        if (pos === 1) rankClass += ' rank-1';
+        else if (pos === 2) rankClass += ' rank-2';
+        else if (pos === 3) rankClass += ' rank-3';
+
+        const isSelected = ligaFilter.value === item.liga;
+        const tr = document.createElement('tr');
+        if (isSelected) tr.style.backgroundColor = '#10b98118';
+
+        const tdPos = document.createElement('td');
+        tdPos.innerHTML = '<span class="' + rankClass + '">' + pos + 'º</span>';
+
+        const tdLiga = document.createElement('td');
+        const link = document.createElement('a');
+        link.className = 'league-link';
+        link.textContent = item.liga + (isSelected ? ' (filtrada)' : '');
+        link.addEventListener('click', () => selectLeagueFromRanking(item.liga));
+        tdLiga.appendChild(link);
+
+        const tdTotal = document.createElement('td');
+        tdTotal.className = 'center mono';
+        tdTotal.textContent = item.total;
+
+        const tdGreens = document.createElement('td');
+        tdGreens.className = 'center mono text-green';
+        tdGreens.style.fontWeight = '700';
+        tdGreens.textContent = item.greens;
+
+        const tdReds = document.createElement('td');
+        tdReds.className = 'center mono text-red';
+        tdReds.style.fontWeight = '700';
+        tdReds.textContent = item.reds;
+
+        const tdWin = document.createElement('td');
+        tdWin.className = 'center mono';
+        tdWin.innerHTML = '<span class="bar-bg"><span class="bar-fill" style="width:' + winRate.toFixed(0) + '%;"></span></span>' + winRate.toFixed(1) + '%';
+
+        const tdOdd = document.createElement('td');
+        tdOdd.className = 'right mono text-amber';
+        tdOdd.style.fontWeight = '700';
+        tdOdd.textContent = avgOddGreen > 0 ? avgOddGreen.toFixed(2) : '-';
+
+        const tdRoi = document.createElement('td');
+        tdRoi.className = 'right mono ' + (roi >= 0 ? 'text-green' : 'text-red');
+        tdRoi.textContent = (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%';
+
+        const tdProfit = document.createElement('td');
+        tdProfit.className = 'right mono ' + (item.profit >= 0 ? 'text-green' : 'text-red');
+        tdProfit.style.fontWeight = '700';
+        tdProfit.textContent = (item.profit >= 0 ? '+' : '') + formatBRL(item.profit);
+
+        tr.appendChild(tdPos);
+        tr.appendChild(tdLiga);
+        tr.appendChild(tdTotal);
+        tr.appendChild(tdGreens);
+        tr.appendChild(tdReds);
+        tr.appendChild(tdWin);
+        tr.appendChild(tdOdd);
+        tr.appendChild(tdRoi);
+        tr.appendChild(tdProfit);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function recalculateAndRender() {
+      updateQuickLookup(false);
+      renderInteractiveHTFTMatrix();
+
+      const stake = parseFloat(stakeInput.value) || 0;
+      const bancaInicial = parseFloat(bancaInicialInput.value) || 0;
+      const winSize = Math.max(5, Math.min(200, parseInt(windowSizeInput.value, 10) || 20));
+      const selectedLiga = ligaFilter.value;
+      const selectedStatus = statusFilter.value;
+
+      const methodMatches = getMethodMatches();
+      renderLeagueRanking(methodMatches, stake);
+
+      const filtered = methodMatches.filter(m => {
+        const matchLiga = selectedLiga === 'TODAS' || m.liga === selectedLiga;
+        const matchStatus = selectedStatus === 'TODOS' || m.status === selectedStatus;
+        return matchLiga && matchStatus;
+      });
+
+      renderDailyReport(filtered, stake, bancaInicial);
+      renderOddBuckets(filtered, stake);
+      renderWeekdayPerformance(filtered, stake);
+
+      let bancaAtual = bancaInicial;
+      let peakBank = bancaInicial;
+      let maxDrawdownRS = 0;
+      let maxDrawdownPct = 0;
+
+      let greens = 0;
+      let reds = 0;
+      let lucroTotal = 0;
+      let greenOddSum = 0;
+      let greenOddCount = 0;
+
+      let curGreenStreak = 0;
+      let curRedStreak = 0;
+      let maxGreenStreak = 0;
+      let maxRedStreak = 0;
+
+      const statusHistory = [];
+      const pnlHistory = [];
+      const rollingWinRates = [];
+      const drawdowns = [];
+
+      const labels = ['Início'];
+      const bankrollSeries = [bancaInicial];
+      const peakSeries = [bancaInicial];
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" class="center" style="padding: 32px; color: #6b7280;">Nenhuma operação encontrada.</td></tr>';
+      }
+
+      filtered.forEach((m, idx) => {
+        let pnl = 0;
+        const isGreen = m.status === 'GREEN';
+
+        if (isGreen) {
+          greens++;
+          pnl = stake * (m.oddW - 1);
+          if (m.oddW > 0) {
+            greenOddSum += m.oddW;
+            greenOddCount++;
+          }
+          curGreenStreak++;
+          curRedStreak = 0;
+          if (curGreenStreak > maxGreenStreak) maxGreenStreak = curGreenStreak;
+        } else {
+          reds++;
+          pnl = -stake;
+          curRedStreak++;
+          curGreenStreak = 0;
+          if (curRedStreak > maxRedStreak) maxRedStreak = curRedStreak;
+        }
+
+        lucroTotal += pnl;
+        bancaAtual += pnl;
+
+        if (bancaAtual > peakBank) peakBank = bancaAtual;
+        const ddRS = bancaAtual - peakBank;
+        const ddPct = peakBank > 0 ? (ddRS / peakBank) * 100 : 0;
+        if (ddRS < maxDrawdownRS) maxDrawdownRS = ddRS;
+        if (ddPct < maxDrawdownPct) maxDrawdownPct = ddPct;
+
+        statusHistory.push(isGreen ? 1 : 0);
+        pnlHistory.push(pnl);
+
+        const sliceStart = Math.max(0, statusHistory.length - winSize);
+        const slice = statusHistory.slice(sliceStart);
+        const rollWR = (slice.reduce((a, b) => a + b, 0) / slice.length) * 100;
+        rollingWinRates.push(rollWR);
+        drawdowns.push(ddRS);
+
+        labels.push('#' + (idx + 1) + ' (' + m.data + ')');
+        bankrollSeries.push(Number(bancaAtual.toFixed(2)));
+        peakSeries.push(Number(peakBank.toFixed(2)));
+
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="mono" style="color:#6b7280;">' + (idx + 1) + '</td>' +
+          '<td style="white-space:nowrap;">' + m.data + '</td>' +
+          '<td>' + m.liga + '</td>' +
+          '<td style="font-weight:600; color:#fff;">' + m.casa + ' <span style="color:#6b7280;">x</span> ' + m.visitante + '</td>' +
+          '<td class="center mono">' + m.htCasa + ' - ' + m.htVis + '</td>' +
+          '<td class="center mono" style="font-weight:700; color:#fff;">' + m.ftCasa + ' - ' + m.ftVis + '</td>' +
+          '<td class="center mono" style="font-size:12px;"><span class="text-red">' + m.colO + '</span> / <span class="' + (isGreen ? 'text-green' : 'text-red') + '">' + m.colP + '</span></td>' +
+          '<td class="right mono">' + (m.oddW > 0 ? m.oddW.toFixed(2) : '-') + '</td>' +
+          '<td class="center"><span class="' + (isGreen ? 'badge-green' : 'badge-red') + '">' + m.status + '</span></td>' +
+          '<td class="right mono ' + (pnl >= 0 ? 'text-green' : 'text-red') + '" style="font-weight:700;">' + (pnl >= 0 ? '+' : '') + formatBRL(pnl) + '</td>' +
+          '<td class="right mono" style="font-weight:700; color:#fff;">' + formatBRL(bancaAtual) + '</td>';
+        tbody.appendChild(tr);
+      });
+
+      const total = greens + reds;
+      const winRate = total > 0 ? (greens / total) * 100 : 0;
+      const avgOddGreen = greenOddCount > 0 ? (greenOddSum / greenOddCount) : 0;
+      const invested = total * stake;
+      const roi = invested > 0 ? (lucroTotal / invested) * 100 : 0;
+      const growth = bancaInicial > 0 ? ((bancaAtual - bancaInicial) / bancaInicial) * 100 : 0;
+      const evPerEntry = total > 0 ? (lucroTotal / total) : 0;
+
+      const lastSliceStart = Math.max(0, statusHistory.length - winSize);
+      const lastRollWR = statusHistory.length > 0
+        ? (statusHistory.slice(lastSliceStart).reduce((a, b) => a + b, 0) / statusHistory.slice(lastSliceStart).length) * 100
+        : 0;
+      const lastRollPnL = pnlHistory.length > 0
+        ? pnlHistory.slice(lastSliceStart).reduce((a, b) => a + b, 0)
+        : 0;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiGR').innerHTML = '<span class="text-green">' + greens + '</span> / <span class="text-red">' + reds + '</span>';
+      document.getElementById('kpiStreaks').textContent = 'Seq. máx.: ' + maxGreenStreak + 'G / ' + maxRedStreak + 'R';
+      document.getElementById('kpiWinRate').textContent = winRate.toFixed(1) + '%';
+      document.getElementById('kpiAvgOddGreen').textContent = avgOddGreen > 0 ? avgOddGreen.toFixed(2) : '-';
+      document.getElementById('kpiEvEntry').textContent = 'Lucro médio/entrada: ' + (evPerEntry >= 0 ? '+' : '') + formatBRL(evPerEntry);
+
+      const breakevenOdd = winRate > 0 ? (100 / winRate) : 0;
+      document.getElementById('kpiBreakeven').textContent = breakevenOdd > 0 ? 'Odd equilíbrio: ' + breakevenOdd.toFixed(2) : 'Odd equilíbrio: -';
+
+      document.getElementById('kpiRollWinRate').textContent = total > 0 ? lastRollWR.toFixed(1) + '%' : '-';
+      document.getElementById('kpiRollProfit').textContent = 'Últimas ' + Math.min(total, winSize) + ' entr.: ' + (lastRollPnL >= 0 ? '+' : '') + formatBRL(lastRollPnL);
+
+      document.getElementById('kpiMaxDD').textContent = formatBRL(maxDrawdownRS);
+      document.getElementById('kpiMaxDDPct').textContent = 'Queda máx. do pico: ' + maxDrawdownPct.toFixed(1) + '%';
+
+      const profitEl = document.getElementById('kpiProfit');
+      profitEl.textContent = (lucroTotal >= 0 ? '+' : '') + formatBRL(lucroTotal);
+      profitEl.className = lucroTotal >= 0 ? 'text-green' : 'text-red';
+      document.getElementById('kpiRoi').textContent = 'ROI: ' + (roi >= 0 ? '+' : '') + roi.toFixed(1) + '%';
+
+      document.getElementById('kpiBankroll').textContent = formatBRL(bancaAtual);
+      document.getElementById('kpiGrowth').textContent = 'Crescimento: ' + (growth >= 0 ? '+' : '') + growth.toFixed(1) + '%';
+
+      document.getElementById('rollingLegend').textContent = 'Janela ' + winSize + ' entr.: ' + (total > 0 ? lastRollWR.toFixed(1) + '% acerto' : '-') + ' | Max DD: ' + formatBRL(maxDrawdownRS);
+
+      renderBankrollChart(labels, bankrollSeries, peakSeries);
+      renderEvolutionChart(rollingWinRates, drawdowns, winSize);
+    }
+
+    function renderBankrollChart(labels, values, peaks) {
+      const container = document.getElementById('chartBankroll');
+      if (values.length < 2) {
+        container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#6b7280;font-size:13px;">Sem dados para exibir.</div>';
+        return;
+      }
+
+      const W = 760, H = 300;
+      const padL = 78, padR = 20, padT = 22, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      let minVal = Math.min(...values, ...peaks);
+      let maxVal = Math.max(...values, ...peaks);
+      if (minVal === maxVal) { minVal -= 50; maxVal += 50; }
+      const margin = (maxVal - minVal) * 0.08;
+      minVal -= margin;
+      maxVal += margin;
+
+      const getX = (i) => padL + (i / (values.length - 1)) * plotW;
+      const getY = (v) => padT + plotH - ((v - minVal) / (maxVal - minVal)) * plotH;
+
+      const points = values.map((v, i) => getX(i).toFixed(1) + ',' + getY(v).toFixed(1)).join(' ');
+      const peakPoints = peaks.map((v, i) => getX(i).toFixed(1) + ',' + getY(v).toFixed(1)).join(' ');
+      const areaPoints = padL + ',' + (padT + plotH) + ' ' + points + ' ' + getX(values.length - 1).toFixed(1) + ',' + (padT + plotH);
+
+      let gridSvg = '';
+      for (let step = 0; step <= 4; step++) {
+        const val = minVal + (step / 4) * (maxVal - minVal);
+        const y = getY(val).toFixed(1);
+        gridSvg += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#1f2937" stroke-width="1" />' +
+                   '<text x="' + (padL - 8) + '" y="' + (Number(y) + 4) + '" fill="#9ca3af" font-size="10" text-anchor="end" font-family="monospace">R$ ' + Math.round(val).toLocaleString('pt-BR') + '</text>';
+      }
+
+      let xLabelsSvg = '';
+      const tickCount = Math.min(7, values.length - 1);
+      for (let t = 0; t <= tickCount; t++) {
+        const idx = Math.round((t / tickCount) * (values.length - 1));
+        const x = getX(idx).toFixed(1);
+        xLabelsSvg += '<text x="' + x + '" y="' + (H - 10) + '" fill="#9ca3af" font-size="10" text-anchor="middle">' + (idx === 0 ? 'Início' : '#' + idx) + '</text>';
+      }
+
+      container.innerHTML =
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">' +
+        '<defs><linearGradient id="bankGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.32" /><stop offset="100%" stop-color="#10b981" stop-opacity="0.0" /></linearGradient></defs>' +
+        gridSvg + xLabelsSvg +
+        '<polygon points="' + areaPoints + '" fill="url(#bankGrad)" />' +
+        '<polyline points="' + peakPoints + '" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" />' +
+        '<polyline points="' + points + '" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linejoin="round" />' +
+        '</svg>';
+    }
+
+    function renderEvolutionChart(rollWR, drawdowns, winSize) {
+      const container = document.getElementById('chartEvolution');
+      if (rollWR.length === 0) {
+        container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#6b7280;font-size:13px;">Sem dados para exibir.</div>';
+        return;
+      }
+
+      const W = 760, H = 300;
+      const padL = 56, padR = 72, padT = 22, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const getX = (i) => rollWR.length === 1 ? padL + plotW / 2 : padL + (i / (rollWR.length - 1)) * plotW;
+      const getYWr = (v) => padT + plotH - (Math.max(0, Math.min(100, v)) / 100) * plotH;
+
+      let minDD = Math.min(0, ...drawdowns);
+      if (minDD === 0) minDD = -20;
+      const getYDd = (v) => padT + plotH - ((v - minDD) / (0 - minDD)) * plotH;
+
+      let gridSvg = '';
+      for (let step = 0; step <= 4; step++) {
+        const wrVal = (step / 4) * 100;
+        const ddVal = minDD + (step / 4) * (0 - minDD);
+        const y = getYWr(wrVal).toFixed(1);
+        gridSvg += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#1f2937" stroke-width="1" />' +
+                   '<text x="' + (padL - 6) + '" y="' + (Number(y) + 4) + '" fill="#c084fc" font-size="10" text-anchor="end" font-family="monospace">' + Math.round(wrVal) + '%</text>' +
+                   '<text x="' + (W - padR + 6) + '" y="' + (Number(y) + 4) + '" fill="#fb7185" font-size="10" text-anchor="start" font-family="monospace">R$' + Math.round(ddVal) + '</text>';
+      }
+
+      let xLabelsSvg = '';
+      const tickCount = Math.min(7, rollWR.length);
+      for (let t = 0; t < tickCount; t++) {
+        const idx = tickCount === 1 ? 0 : Math.round((t / (tickCount - 1)) * (rollWR.length - 1));
+        const x = getX(idx).toFixed(1);
+        xLabelsSvg += '<text x="' + x + '" y="' + (H - 10) + '" fill="#9ca3af" font-size="10" text-anchor="middle">#' + (idx + 1) + '</text>';
+      }
+
+      const wrPoints = rollWR.map((v, i) => getX(i).toFixed(1) + ',' + getYWr(v).toFixed(1)).join(' ');
+      const ddPoints = drawdowns.map((v, i) => getX(i).toFixed(1) + ',' + getYDd(v).toFixed(1)).join(' ');
+      const ddArea = padL + ',' + getYDd(0).toFixed(1) + ' ' + ddPoints + ' ' + getX(drawdowns.length - 1).toFixed(1) + ',' + getYDd(0).toFixed(1);
+
+      container.innerHTML =
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">' +
+        gridSvg + xLabelsSvg +
+        '<polygon points="' + ddArea + '" fill="#f43f5e" fill-opacity="0.16" />' +
+        '<polyline points="' + ddPoints + '" fill="none" stroke="#fb7185" stroke-width="1.8" />' +
+        '<polyline points="' + wrPoints + '" fill="none" stroke="#c084fc" stroke-width="2.4" stroke-linejoin="round" />' +
+        '</svg>';
+    }
+
+
+    const quickScoreInput = document.getElementById('quickScoreInput');
+    const quickOddInput = document.getElementById('quickOddInput');
+    const quickOddTolSelect = document.getElementById('quickOddTolSelect');
+    const quickLigaSelect = document.getElementById('quickLigaSelect');
+    const btnClearQuick = document.getElementById('btnClearQuick');
+
+    function normalizeScoreInput(raw) {
+      if (!raw) return null;
+      const cleaned = String(raw).trim();
+      if (!cleaned) return null;
+      const match = cleaned.match(/^(\d+)\s*[xX\-:\s]\s*(\d+)$/);
+      if (match) {
+        return parseInt(match[1], 10) + 'x' + parseInt(match[2], 10);
+      }
+      if (/^\d{2}$/.test(cleaned)) {
+        return parseInt(cleaned[0], 10) + 'x' + parseInt(cleaned[1], 10);
+      }
+      return null;
+    }
+
+    function normalizeOddInput(raw) {
+      if (!raw) return null;
+      const val = parseFloat(String(raw).trim().replace(',', '.'));
+      if (isNaN(val) || val <= 1.0) return null;
+      return val;
+    }
+
+    function updateQuickLookup(syncTables) {
+      const parsedScore = normalizeScoreInput(quickScoreInput.value);
+      const parsedOdd = normalizeOddInput(quickOddInput.value);
+      const tolMode = quickOddTolSelect.value;
+      const selLiga = quickLigaSelect.value;
+
+      let subset = allMatches.filter(m => selLiga === 'TODAS' || m.liga === selLiga);
+      const descParts = [];
+
+      if (selLiga !== 'TODAS') descParts.push(selLiga);
+
+      if (parsedScore) {
+        subset = subset.filter(m => (m.htCasa + 'x' + m.htVis) === parsedScore);
+        descParts.push('HT ' + parsedScore);
+      } else if (quickScoreInput.value.trim() !== '') {
+        descParts.push('Formato placar: use ex. 2 x 0');
+      }
+
+      if (parsedOdd !== null) {
+        if (tolMode === 'FAIXA') {
+          const targetBucket = get2TOddBucket(parsedOdd);
+          subset = subset.filter(m => get2TOddBucket(m.oddW) === targetBucket);
+          descParts.push('Faixa ' + get2TOddBucketDisplay(targetBucket));
+        } else {
+          const tol = parseFloat(tolMode) || 0;
+          subset = subset.filter(m => m.oddW > 0 && Math.abs(m.oddW - parsedOdd) <= tol + 1e-9);
+          descParts.push(tol === 0 ? 'Odd @' + parsedOdd.toFixed(2) : 'Odd @' + (parsedOdd - tol).toFixed(2) + '–' + (parsedOdd + tol).toFixed(2));
+        }
+      }
+
+      const n = subset.length;
+      document.getElementById('quickLookupBadge').textContent = 'Encontrados: ' + n + ' jogo(s)';
+      document.getElementById('qResSample').textContent = n + (n === 1 ? ' jogo' : ' jogos');
+      document.getElementById('qResFilterDesc').textContent = descParts.length > 0 ? descParts.join(' | ') : 'Base completa (digite placar ou odd)';
+
+      if (n === 0) {
+        document.getElementById('qResP1').textContent = '-';
+        document.getElementById('qResP1Count').textContent = '0 jogos neste filtro';
+        document.getElementById('qResP2P3').textContent = '- / -';
+        document.getElementById('qResAvg2T').textContent = 'Tente aumentar a tolerância da odd';
+        document.getElementById('qResP0').textContent = '-';
+        document.getElementById('qResP0Count').textContent = '-';
+        document.getElementById('qResFairOdd').textContent = '-';
+        document.getElementById('qResEvStatus').textContent = 'Sem amostra suficiente';
+        document.getElementById('qResTopFT').textContent = '-';
+        document.getElementById('qResTopFTSub').textContent = '-';
+      } else {
+        let g1 = 0, g2 = 0, g3 = 0, g0 = 0, sum2T = 0;
+        const ftMap = {};
+
+        subset.forEach(m => {
+          const g2t = Math.max(0, (m.ftCasa + m.ftVis) - (m.htCasa + m.htVis));
+          sum2T += g2t;
+          if (g2t >= 1) g1++;
+          if (g2t >= 2) g2++;
+          if (g2t >= 3) g3++;
+          if (g2t === 0) g0++;
+
+          const ft = m.ftCasa + 'x' + m.ftVis;
+          ftMap[ft] = (ftMap[ft] || 0) + 1;
+        });
+
+        const p1 = (g1 / n) * 100;
+        const p2 = (g2 / n) * 100;
+        const p3 = (g3 / n) * 100;
+        const p0 = (g0 / n) * 100;
+        const avg2T = sum2T / n;
+        const fairOdd = p1 > 0 ? (100 / p1) : 0;
+
+        document.getElementById('qResP1').textContent = p1.toFixed(1) + '%';
+        document.getElementById('qResP1Count').textContent = g1 + ' de ' + n + ' jogos';
+        document.getElementById('qResP2P3').textContent = p2.toFixed(1) + '% / ' + p3.toFixed(1) + '%';
+        document.getElementById('qResAvg2T').textContent = 'Média gols 2ºT: ' + avg2T.toFixed(2);
+        document.getElementById('qResP0').textContent = p0.toFixed(1) + '%';
+        document.getElementById('qResP0Count').textContent = g0 + ' de ' + n + ' sem gol no 2ºT';
+        document.getElementById('qResFairOdd').textContent = fairOdd > 0 ? '@' + fairOdd.toFixed(2) : '-';
+
+        const evEl = document.getElementById('qResEvStatus');
+        if (parsedOdd !== null && fairOdd > 0) {
+          const evPct = ((p1 / 100) * parsedOdd - 1) * 100;
+          if (evPct >= 0) {
+            evEl.innerHTML = '<span class="text-green" style="font-weight:700;">+EV: +' + evPct.toFixed(1) + '%</span> (Odd acima da justa)';
+          } else {
+            evEl.innerHTML = '<span class="text-red" style="font-weight:700;">-EV: ' + evPct.toFixed(1) + '%</span> (Odd abaixo da justa)';
+          }
+        } else {
+          evEl.textContent = 'Digite uma odd para medir +EV';
+        }
+
+        const topFT = Object.entries(ftMap).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        document.getElementById('qResTopFT').textContent = topFT.map(([ft, c]) => ft + ' (' + ((c / n) * 100).toFixed(0) + '%)').join(' • ');
+        document.getElementById('qResTopFTSub').textContent = 'Top ' + topFT.length + ' placares finais mais comuns';
+      }
+
+      if (syncTables) {
+        if (parsedScore && Array.from(matrixPlacarSelect.options).some(o => o.value === parsedScore)) {
+          matrixPlacarSelect.value = parsedScore;
+        } else if (!parsedScore && quickScoreInput.value.trim() === '') {
+          matrixPlacarSelect.value = 'TODOS';
+        }
+
+        if (parsedOdd !== null) {
+          const bucket = get2TOddBucket(parsedOdd);
+          if (Array.from(matrixOddRangeSelect.options).some(o => o.value === bucket)) {
+            matrixOddRangeSelect.value = bucket;
+          }
+        } else if (quickOddInput.value.trim() === '') {
+          matrixOddRangeSelect.value = 'TODAS';
+        }
+
+        matrixLigaSelect.value = selLiga;
+        renderInteractiveHTFTMatrix();
+      }
+    }
+
+    [quickScoreInput, quickOddInput].forEach(el => {
+      el.addEventListener('input', () => updateQuickLookup(true));
+    });
+    [quickOddTolSelect, quickLigaSelect].forEach(el => {
+      el.addEventListener('change', () => updateQuickLookup(true));
+    });
+    btnClearQuick.addEventListener('click', () => {
+      quickScoreInput.value = '';
+      quickOddInput.value = '';
+      quickOddTolSelect.value = '0.03';
+      quickLigaSelect.value = 'TODAS';
+      matrixPlacarSelect.value = 'TODOS';
+      matrixOddRangeSelect.value = 'TODAS';
+      matrixLigaSelect.value = 'TODAS';
+      updateQuickLookup(true);
+    });
+
+    populateSelectors();
+    recalculateAndRender();
+  </script>
+</body>
+</html>
