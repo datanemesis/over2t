@@ -369,10 +369,11 @@
         <p>Evolução do método (O=RED → P=GREEN) + Simulador interativo de gols no 2º tempo por placar específico no intervalo e faixa de odd que inicia o 2ºT.</p>
       </div>
       <div class="upload-box">
-        <label for="fileInput">Carregar / Atualizar Planilha (.xlsx / .xls)</label>
+        <label for="fileInput">Fonte de Dados: Google Sheets Ao Vivo ou Planilha Local (.xlsx / .csv)</label>
         <div class="upload-row">
+          <button type="button" id="btnSyncSheet" class="btn-reload" style="background:#10b981;color:#fff;border:none;">Sincronizar Google Sheets</button>
           <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
-          <button type="button" id="btnForceRead" class="btn-reload">Carregar Agora</button>
+          <button type="button" id="btnForceRead" class="btn-reload">Carregar Arquivo</button>
         </div>
       </div>
     </div>
@@ -2207,8 +2208,125 @@
       updateQuickLookup(true);
     });
 
+
+    const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQZNjfmJiXjO9tUm2iBWUrnM4FGRuqvoqQxLBqhF0_OZjgtht53gSlx6WveXLgWBcSpsJt8GFWeFrDX/pub?gid=109041993&single=true&output=csv";
+
+    function parseCSVFallback(text) {
+      const rows = [];
+      let curRow = [];
+      let curVal = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            curVal += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            curVal += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            curRow.push(curVal);
+            curVal = '';
+          } else if (ch === '\r' && next === '\n') {
+            curRow.push(curVal);
+            rows.push(curRow);
+            curRow = [];
+            curVal = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            curRow.push(curVal);
+            rows.push(curRow);
+            curRow = [];
+            curVal = '';
+          } else {
+            curVal += ch;
+          }
+        }
+      }
+      if (curVal !== '' || curRow.length > 0) {
+        curRow.push(curVal);
+        rows.push(curRow);
+      }
+      return rows;
+    }
+
+    async function fetchSheetTextWithFallback(baseUrl) {
+      const cacheBusted = baseUrl + (baseUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
+      const candidates = [
+        cacheBusted,
+        'https://corsproxy.io/?' + encodeURIComponent(cacheBusted),
+        'https://api.allorigins.win/raw?url=' + encodeURIComponent(cacheBusted)
+      ];
+      let lastErr = new Error('Falha na conexão');
+      for (const url of candidates) {
+        try {
+          const resp = await fetch(url, { cache: 'no-store' });
+          if (!resp.ok) {
+            lastErr = new Error('HTTP ' + resp.status);
+            continue;
+          }
+          const txt = await resp.text();
+          if (txt && txt.trim().length > 20 && !txt.trim().startsWith('<!DOCTYPE html')) {
+            return txt;
+          }
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr;
+    }
+
+    async function loadFromGoogleSheet(isManual) {
+      const statusEl = document.getElementById('fileStatus');
+      try {
+        if (statusEl) statusEl.textContent = 'Sincronizando com Google Sheets...';
+        const csvText = await fetchSheetTextWithFallback(GOOGLE_SHEET_CSV_URL);
+        let rows = [];
+
+        if (typeof XLSX !== 'undefined') {
+          const wb = XLSX.read(csvText, { type: 'string', raw: true });
+          const firstSheet = wb.SheetNames[0];
+          rows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' });
+        } else {
+          rows = parseCSVFallback(csvText);
+        }
+
+        const parsed = extractRowsFromMatrix(rows);
+        if (parsed.length > 0) {
+          allMatches = parsed;
+          const methodCount = getMethodMatches().length;
+          populateSelectors();
+          recalculateAndRender();
+          updateQuickLookup(false);
+          const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          showAlert('Base sincronizada via <strong>Google Sheets</strong>! (' + allMatches.length + ' partidas totais | ' + methodCount + ' operações O=RED → P=GREEN/RED — às ' + nowStr + ')', true);
+          if (statusEl) statusEl.textContent = 'Google Sheets (' + allMatches.length + ' jogos | ' + nowStr + ')';
+        } else if (isManual) {
+          showAlert('O link do Google Sheets respondeu, mas nenhuma partida válida foi encontrada nas colunas esperadas.', false);
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Base local (' + allMatches.length + ' jogos)';
+        if (isManual) {
+          showAlert('Erro ao sincronizar Google Sheets: ' + err.message + '. Você ainda pode carregar o arquivo manualmente pelo botão.', false);
+        }
+      }
+    }
+
+    const btnSyncSheet = document.getElementById('btnSyncSheet');
+    if (btnSyncSheet) {
+      btnSyncSheet.addEventListener('click', () => loadFromGoogleSheet(true));
+    }
+
     populateSelectors();
     recalculateAndRender();
+    loadFromGoogleSheet(false);
   </script>
 </body>
 </html>
