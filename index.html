@@ -905,19 +905,23 @@
 
     function mapSupabaseRows(rows) {
       if (!Array.isArray(rows)) return [];
-      const parsed = [];
+      if (rows.length > 0) {
+        console.log('Colunas detectadas na tabela matches:', Object.keys(rows[0]));
+        console.log('Exemplo da 1ª linha:', rows[0]);
+      }
 
+      const parsed = [];
       rows.forEach((m) => {
         const liga = String(m.liga ?? m.league ?? '').trim();
         if (!liga) return;
 
-        const rawDate = m.data ?? m.data_hora ?? m.created_at ?? '';
+        const rawDate = m.data ?? m.data_hora ?? m.date ?? m.created_at ?? '';
         const dataBr = formatDateBr(rawDate);
 
-        const htCasa = parseInt(m.htCasa ?? m.ht_casa ?? m.gols_ht_casa ?? 0, 10) || 0;
-        const htVis = parseInt(m.htVis ?? m.ht_vis ?? m.gols_ht_visitante ?? 0, 10) || 0;
-        const ftCasa = parseInt(m.ftCasa ?? m.ft_casa ?? m.gols_ft_casa ?? 0, 10) || 0;
-        const ftVis = parseInt(m.ftVis ?? m.ft_vis ?? m.gols_ft_visitante ?? 0, 10) || 0;
+        const htCasa = parseInt(m.htCasa ?? m.ht_casa ?? m.gols_ht_casa ?? m.home_ht ?? 0, 10) || 0;
+        const htVis = parseInt(m.htVis ?? m.ht_vis ?? m.gols_ht_visitante ?? m.away_ht ?? 0, 10) || 0;
+        const ftCasa = parseInt(m.ftCasa ?? m.ft_casa ?? m.gols_ft_casa ?? m.home_ft ?? 0, 10) || 0;
+        const ftVis = parseInt(m.ftVis ?? m.ft_vis ?? m.gols_ft_visitante ?? m.away_ft ?? 0, 10) || 0;
 
         const colO = String(m.colO ?? m.col_o ?? '').trim().toUpperCase();
         const colP = String(m.colP ?? m.col_p ?? '').trim().toUpperCase();
@@ -928,13 +932,13 @@
         }
 
         const oddV = parseNumber(m.oddV ?? m.odd_v ?? m.odd_2t_v ?? 0);
-        const oddW = parseNumber(m.oddW ?? m.odd_w ?? m.odd_2t ?? m.odd_2t_w ?? 0);
+        const oddW = parseNumber(m.oddW ?? m.odd_w ?? m.odd_2t ?? m.odd_2t_w ?? m.odd ?? 0);
 
         parsed.push({
           liga,
           data: dataBr,
-          casa: String(m.casa ?? m.time_casa ?? '').trim(),
-          visitante: String(m.visitante ?? m.time_visitante ?? '').trim(),
+          casa: String(m.casa ?? m.time_casa ?? m.home ?? '').trim(),
+          visitante: String(m.visitante ?? m.time_visitante ?? m.away ?? '').trim(),
           htCasa,
           htVis,
           ftCasa,
@@ -953,25 +957,66 @@
     async function loadFromSupabase(isManual) {
       const statusEl = document.getElementById('fileStatus');
       if (statusEl) statusEl.textContent = 'Sincronizando com Supabase...';
-      if (isManual) showAlert('Buscando dados no Supabase...', true);
+      showAlert('Conectando ao Supabase...', true);
+
+      const pageSize = 1000;
+      let start = 0;
+      let allRows = [];
+      let totalExpected = null;
 
       try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/matches?select=*&limit=5000`, {
-          cache: 'no-store',
-          headers: {
-            'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-          }
-        });
+        while (true) {
+          const end = start + pageSize - 1;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error('HTTP ' + response.status + ' — ' + errText);
+          const response = await fetch(`${SUPABASE_URL}/rest/v1/matches?select=*`, {
+            cache: 'no-store',
+            signal: controller.signal,
+            headers: {
+              'apikey': SUPABASE_ANON_KEY,
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+              'Range-Unit': 'items',
+              'Range': `${start}-${end}`,
+              'Prefer': 'count=exact'
+            }
+          });
+
+          clearTimeout(timeoutId);
+
+          if (!response.ok) {
+            const errText = await response.text();
+            throw new Error('HTTP ' + response.status + ' — ' + errText);
+          }
+
+          if (totalExpected === null) {
+            const contentRange = response.headers.get('content-range');
+            if (contentRange && contentRange.includes('/')) {
+              const totalPart = contentRange.split('/')[1];
+              if (totalPart && totalPart !== '*') {
+                totalExpected = parseInt(totalPart, 10);
+              }
+            }
+          }
+
+          const batch = await response.json();
+          if (!Array.isArray(batch) || batch.length === 0) break;
+
+          allRows = allRows.concat(batch);
+
+          const progressMsg = totalExpected
+            ? `Carregando Supabase... ${allRows.length} de ${totalExpected} registros`
+            : `Carregando Supabase... ${allRows.length} registros`;
+          showAlert(progressMsg, true);
+          if (statusEl) statusEl.textContent = progressMsg;
+
+          if (batch.length < pageSize) break;
+          if (totalExpected !== null && allRows.length >= totalExpected) break;
+
+          start += pageSize;
         }
 
-        const rows = await response.json();
-        const parsed = mapSupabaseRows(rows);
-
+        const parsed = mapSupabaseRows(allRows);
         allMatches = parsed;
         const methodCount = getMethodMatches().length;
         populateSelectors();
@@ -985,9 +1030,12 @@
         );
         if (statusEl) statusEl.textContent = 'Supabase (' + allMatches.length + ' jogos | ' + nowStr + ')';
       } catch (err) {
-        console.error(err);
+        console.error('Erro Supabase:', err);
+        const msg = err.name === 'AbortError'
+          ? 'Tempo esgotado (15s) ao conectar no Supabase. Verifique internet, firewall ou bloqueadores.'
+          : 'Erro ao buscar dados do Supabase: ' + err.message;
         if (statusEl) statusEl.textContent = 'Erro ao conectar no Supabase';
-        showAlert('Erro ao buscar dados do Supabase: ' + err.message, false);
+        showAlert(msg, false);
       }
     }
 
