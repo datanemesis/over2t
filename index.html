@@ -915,30 +915,30 @@
         const liga = String(m.liga ?? m.league ?? '').trim();
         if (!liga) return;
 
-        const rawDate = m.data ?? m.data_hora ?? m.date ?? m.created_at ?? '';
+        const rawDate = m.data_hora ?? m.data ?? m.date ?? m.created_at ?? '';
         const dataBr = formatDateBr(rawDate);
 
-        const htCasa = parseInt(m.htCasa ?? m.ht_casa ?? m.gols_ht_casa ?? m.home_ht ?? 0, 10) || 0;
-        const htVis = parseInt(m.htVis ?? m.ht_vis ?? m.gols_ht_visitante ?? m.away_ht ?? 0, 10) || 0;
-        const ftCasa = parseInt(m.ftCasa ?? m.ft_casa ?? m.gols_ft_casa ?? m.home_ft ?? 0, 10) || 0;
-        const ftVis = parseInt(m.ftVis ?? m.ft_vis ?? m.gols_ft_visitante ?? m.away_ft ?? 0, 10) || 0;
+        const htCasa = parseInt(m.placar_ht_casa ?? m.htCasa ?? m.ht_casa ?? m.gols_ht_casa ?? m.home_ht ?? 0, 10) || 0;
+        const htVis = parseInt(m.placar_ht_visitante ?? m.htVis ?? m.ht_vis ?? m.gols_ht_visitante ?? m.away_ht ?? 0, 10) || 0;
+        const ftCasa = parseInt(m.placar_ft_casa ?? m.ftCasa ?? m.ft_casa ?? m.gols_ft_casa ?? m.home_ft ?? 0, 10) || 0;
+        const ftVis = parseInt(m.placar_ft_visitante ?? m.ftVis ?? m.ft_vis ?? m.gols_ft_visitante ?? m.away_ft ?? 0, 10) || 0;
 
-        const colO = String(m.colO ?? m.col_o ?? '').trim().toUpperCase();
-        const colP = String(m.colP ?? m.col_p ?? '').trim().toUpperCase();
+        const colO = String(m.green_ht ?? m.colO ?? m.col_o ?? '').trim().toUpperCase();
+        const colP = String(m.green_ft ?? m.colP ?? m.col_p ?? '').trim().toUpperCase();
 
         let status = String(m.status ?? '').trim().toUpperCase();
         if (status !== 'GREEN' && status !== 'RED') {
           status = colP === 'GREEN' ? 'GREEN' : (colP === 'RED' ? 'RED' : 'OUTRO');
         }
 
-        const oddV = parseNumber(m.oddV ?? m.odd_v ?? m.odd_2t_v ?? 0);
-        const oddW = parseNumber(m.oddW ?? m.odd_w ?? m.odd_2t ?? m.odd_2t_w ?? m.odd ?? 0);
+        const oddV = parseNumber(m.odd_ht ?? m.oddV ?? m.odd_v ?? m.odd_2t_v ?? 0);
+        const oddW = parseNumber(m.odd_ft ?? m.oddW ?? m.odd_w ?? m.odd_2t ?? m.odd_2t_w ?? m.odd ?? 0);
 
         parsed.push({
           liga,
           data: dataBr,
-          casa: String(m.casa ?? m.time_casa ?? m.home ?? '').trim(),
-          visitante: String(m.visitante ?? m.time_visitante ?? m.away ?? '').trim(),
+          casa: String(m.time_casa ?? m.casa ?? m.home ?? '').trim(),
+          visitante: String(m.time_visitante ?? m.visitante ?? m.away ?? '').trim(),
           htCasa,
           htVis,
           ftCasa,
